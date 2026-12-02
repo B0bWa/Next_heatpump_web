@@ -29,7 +29,7 @@ Tuya (de wifi-module van de pomp) kan ook, maar daarmee zijn minder waarden besc
 
 ```bash
 mkdir warmtepomp && cd warmtepomp
-curl -O https://raw.githubusercontent.com/B0bWa/next_heatpump_web/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/B0bWa/Next_heatpump_web/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -44,8 +44,8 @@ De instellingen en de geschiedenis staan in de map `data` naast `docker-compose.
 ### Zelf bouwen (bijvoorbeeld zolang de repo privé is)
 
 ```bash
-git clone https://github.com/B0bWa/next_heatpump_web.git
-cd next_heatpump_web
+git clone https://github.com/B0bWa/Next_heatpump_web.git
+cd Next_heatpump_web
 docker build -t ghcr.io/b0bwa/next_heatpump_web:latest .
 docker compose up -d
 ```
