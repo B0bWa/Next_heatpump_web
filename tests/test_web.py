@@ -86,3 +86,14 @@ async def test_setup_from_page(aiohttp_client, data_dir):
     cfg = load(data_dir)
     assert cfg.host == "192.0.2.7" and cfg.scan_interval == 5   # minimaal 5 s
     assert (await (await client.get("/api/session")).json())["configured"] is True
+
+
+async def test_fresh_install_never_writes(data_dir):
+    """Met standaardinstellingen schrijft de webapp niets naar de pomp."""
+    simulator.SIM.writes.clear()
+    engine = Engine(Config(host="sim"), data_dir)
+    await engine.async_setup()
+    for _ in range(6):
+        await engine.coordinator.async_refresh()
+    await engine.async_stop()
+    assert simulator.SIM.writes == []
