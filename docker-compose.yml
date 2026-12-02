@@ -1,0 +1,13 @@
+services:
+  warmtepomp:
+    image: ghcr.io/b0bwa/next_heatpump_web:latest
+    container_name: warmtepomp
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=Europe/Amsterdam
+      # Proefdraaien zonder pomp: zet op 1
+      - NEXTHP_SIMULATE=0

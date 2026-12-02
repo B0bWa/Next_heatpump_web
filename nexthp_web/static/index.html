@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Warmtepomp</title>
+<link rel="manifest" href="static/manifest.webmanifest">
+<link rel="icon" href="static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="static/icon.svg">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 4 6 6.5 6 11a6 6 0 0 1-12 0c0-2.6 1.2-4.4 2.8-6.1.3 1.7 1.2 3 2.6 3.6C11 8 11.3 5 12 2z"/></svg>
+    <span>Warmtepomp</span>
+  </div>
+  <div id="conn" class="conn" title="Verbinding met de pomp"><span class="dot"></span><span id="conn-text">Verbinden…</span></div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
+  <button role="tab" data-tab="waarden">Alle waarden</button>
+  <button role="tab" data-tab="instellingen">Instellingen</button>
+</nav>
+
+<main>
+  <!-- Inloggen -->
+  <section id="login" class="panel hidden">
+    <form id="login-form" class="card narrow">
+      <h2>Inloggen</h2>
+      <label>Wachtwoord <input type="password" id="login-pw" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Inloggen</button>
+      <p id="login-msg" class="msg"></p>
+    </form>
+  </section>
+
+  <!-- Overzicht -->
+  <section id="tab-overzicht" class="panel">
+    <div id="banner" class="banner hidden"></div>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="card scheme">
+      <svg viewBox="0 0 360 170" id="scheme" role="img" aria-label="Schema van warmtepomp naar radiatoren">
+        <rect x="10" y="40" width="104" height="90" rx="10" class="unit"/>
+        <circle cx="62" cy="85" r="24" class="fan" id="fan"/>
+        <path d="M62 66v38M43 85h38M49 72l26 26M75 72l-26 26" class="fanblades" id="fanblades"/>
+        <path d="M114 62H250" class="pipe hot"/>
+        <path d="M250 108H114" class="pipe cold"/>
+        <rect x="250" y="46" width="96" height="78" rx="8" class="rad"/>
+        <path d="M266 54v62M282 54v62M298 54v62M314 54v62M330 54v62" class="radfins"/>
+        <text x="182" y="52" class="lbl" text-anchor="middle">aanvoer</text>
+        <text x="182" y="80" class="val hot" text-anchor="middle" id="s-out">–</text>
+        <text x="182" y="100" class="val cold" text-anchor="middle" id="s-in">–</text>
+        <text x="182" y="128" class="lbl" text-anchor="middle">retour</text>
+        <text x="62" y="148" class="lbl" text-anchor="middle" id="s-amb">buiten –</text>
+        <text x="298" y="148" class="lbl" text-anchor="middle" id="s-flow">– L/min</text>
+        <text x="62" y="30" class="lbl" text-anchor="middle" id="s-hz">– Hz</text>
+      </svg>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <h3 class="section">Koelcircuit</h3>
+    <div class="list card" id="circuit"></div>
+
+    <h3 class="section">Tellers</h3>
+    <div class="list card" id="counters"></div>
+  </section>
+
+  <!-- Alle waarden -->
+  <section id="tab-waarden" class="panel hidden">
+    <div class="card filterbar">
+      <input type="search" id="filter" placeholder="Zoek een waarde…" aria-label="Zoeken">
+      <label class="check"><input type="checkbox" id="show-empty"> Lege waarden tonen</label>
+    </div>
+    <div id="groups"></div>
+  </section>
+
+  <!-- Instellingen -->
+  <section id="tab-instellingen" class="panel hidden">
+    <form id="cfg-form" class="card narrow">
+      <h2>Verbinding met de pomp</h2>
+      <label>Soort verbinding
+        <select name="connection" id="cfg-connection">
+          <option value="modbus">Modbus via EW11 / NE2-D11</option>
+          <option value="tuya">Tuya (wifi-module van de pomp)</option>
+        </select>
+      </label>
+      <label>IP-adres <input name="host" required placeholder="192.168.1.50" inputmode="decimal"></label>
+      <div class="modbus-only row2">
+        <label>Poort <input name="port" type="number" value="502" min="1" max="65535"></label>
+        <label>Modbus-adres <input name="slave" type="number" value="1" min="1" max="247"></label>
+      </div>
+      <div class="tuya-only hidden">
+        <label>Device ID <input name="device_id"></label>
+        <label>Local key <input name="local_key" type="password" placeholder="(ongewijzigd)"></label>
+        <label>Protocol
+          <select name="protocol"><option>3.3</option><option selected>3.4</option><option>3.5</option></select>
+        </label>
+      </div>
+      <label>Uitlezen elke <input name="scan_interval" type="number" value="30" min="5" max="600"> seconden</label>
+      <div class="buttons">
+        <button type="button" id="cfg-test" class="modbus-only">Verbinding testen</button>
+        <button type="submit" class="primary">Opslaan</button>
+      </div>
+      <p id="cfg-msg" class="msg"></p>
+
+      <h2>Beveiliging</h2>
+      <label>Nieuw wachtwoord <input name="password" type="password" autocomplete="new-password" placeholder="(ongewijzigd)"></label>
+      <p class="hint">Met deze pagina kun je de pomp straks ook bedienen. Zet hem niet open via je router; gebruik voor toegang op afstand Tailscale of een tunnel.</p>
+      <p class="hint" id="version"></p>
+    </form>
+  </section>
+</main>
+
+<script src="static/app.js"></script>
+</body>
+</html>

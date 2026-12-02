@@ -1,0 +1,88 @@
+"""Webapp tegen de simulator: kern, API, login en opslag."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from nexthp_web import simulator
+from nexthp_web.config import Config, load, save
+from nexthp_web.engine import Engine
+from nexthp_web.server import create_app
+
+simulator.enable()
+
+
+@pytest.fixture
+def data_dir(tmp_path):
+    return str(tmp_path)
+
+
+async def test_engine_reads_and_computes(data_dir):
+    engine = Engine(Config(host="sim", scan_interval=5), data_dir)
+    await engine.async_setup()
+    await engine.coordinator.async_refresh()
+    d = engine.coordinator.data
+    assert engine.connected
+    assert d["Water Outlet Temp. T7"] in (36, 37, 38)
+    assert d["Mode"] == "Heating"
+    assert d["COP"] is not None          # energie/COP uit de gedeelde kern
+    assert "Health Issues" in d          # gezondheidscheck uit de gedeelde kern
+    await engine.async_stop()
+
+
+async def test_storage_survives_restart(data_dir):
+    engine = Engine(Config(host="sim"), data_dir)
+    await engine.async_setup()
+    await engine.coordinator.async_refresh()
+    engine.coordinator.controls.settings.set("pg_limit", 19.5)
+    await engine.async_stop()            # schrijft uitgestelde opslag weg
+
+    again = Engine(Config(host="sim"), data_dir)
+    await again.async_setup()
+    assert again.coordinator.controls.settings.get("pg_limit") == 19.5
+    await again.async_stop()
+
+
+def test_config_roundtrip(data_dir, monkeypatch):
+    save(Config(host="10.0.0.5", port=8899, password="geheim"), data_dir)
+    monkeypatch.setenv("NEXTHP_SCAN_INTERVAL", "15")
+    cfg = load(data_dir)
+    assert (cfg.host, cfg.port, cfg.password, cfg.scan_interval) == ("10.0.0.5", 8899, "geheim", 15)
+
+
+async def test_api_state_and_ws(aiohttp_client, data_dir):
+    client = await aiohttp_client(create_app(Config(host="sim", scan_interval=5), data_dir, True))
+    engine = client.app[next(iter(client.app))]["engine"]  # noqa: F841
+    resp = await client.get("/api/state")
+    assert resp.status == 200
+    body = await resp.json()
+    assert body["status"]["transport"] == "modbus"
+
+    ws = await client.ws_connect("/api/ws")
+    first = json.loads((await ws.receive()).data)
+    assert first["type"] == "state" and "meta" in first
+    await ws.close()
+
+    page = await client.get("/")
+    assert "Warmtepomp" in await page.text()
+
+
+async def test_login_required(aiohttp_client, data_dir):
+    client = await aiohttp_client(create_app(Config(host="sim", password="geheim"), data_dir, True))
+    assert (await client.get("/api/state")).status == 401
+    assert (await (await client.get("/api/session")).json())["logged_in"] is False
+    assert (await client.post("/api/login", json={"password": "fout"})).status == 401
+    assert (await client.post("/api/login", json={"password": "geheim"})).status == 200
+    assert (await client.get("/api/state")).status == 200
+
+
+async def test_setup_from_page(aiohttp_client, data_dir):
+    client = await aiohttp_client(create_app(Config(), data_dir, True))
+    sess = await (await client.get("/api/session")).json()
+    assert sess["configured"] is False
+    resp = await client.post("/api/config", json={"host": "192.0.2.7", "port": 502, "scan_interval": 2})
+    assert resp.status == 200
+    cfg = load(data_dir)
+    assert cfg.host == "192.0.2.7" and cfg.scan_interval == 5   # minimaal 5 s
+    assert (await (await client.get("/api/session")).json())["configured"] is True

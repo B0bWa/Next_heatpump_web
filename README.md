@@ -1,0 +1,97 @@
+# Next Heatpump Web
+
+Een webapp voor de **Heative Next R290** (gelijk aan de **Adlar Aurora II**): uitlezen en, in latere versies, bedienen van de warmtepomp vanuit de browser op je telefoon of pc. Home Assistant is niet nodig.
+
+> Geen officiële software van Heative, Adlar of HHI. Gebruik op eigen risico.
+
+## Stand van zaken
+
+| Fase | Inhoud | Stand |
+|---|---|---|
+| 1 | Gedeelde rekenkern met de HA-integratie | ✅ |
+| 2 | Live overzicht, alle waarden, verbinding instellen, login | ✅ |
+| 3 | Bediening en grafische stooklijn | gepland |
+| 4 | Geschiedenis, COP-grafieken en weekrapport | gepland |
+| 5 | Slimme regeling, fasebewaking, MQTT naar Home Assistant, weer via Open-Meteo | gepland |
+| 6 | Home Assistant-add-on en handleiding | gepland |
+
+<img src="docs/overzicht-telefoon.png" width="300" alt="Overzicht op een telefoon">
+
+## Wat je nodig hebt
+
+- **Een RS485-naar-netwerk-gateway** op de TFT-poort van de pomp, ingesteld als Modbus-gateway (Modbus TCP ↔ RTU). Getest: Elfin **EW11A**. Ook geschikt: Ebyte **NE2-D11** (met netwerkkabel).
+  - Een schakelaar tussen het TFT-display en de gateway is aan te raden, omdat er maar één partij tegelijk met de pomp kan praten.
+- **Een kleine computer die altijd aan staat**, zoals een Raspberry Pi, Orange Pi (arm64), NAS of pc, met Docker.
+
+Tuya (de wifi-module van de pomp) kan ook, maar daarmee zijn minder waarden beschikbaar.
+
+## Installeren met Docker
+
+```bash
+mkdir warmtepomp && cd warmtepomp
+curl -O https://raw.githubusercontent.com/B0bWa/next_heatpump_web/main/docker-compose.yml
+docker compose up -d
+```
+
+Open daarna `http://<ip-van-je-computer>:8099`. De eerste keer opent de pagina op **Instellingen**:
+
+1. Vul het IP-adres van de gateway in (poort 502, Modbus-adres 1).
+2. Klik op **Verbinding testen**.
+3. Kies een wachtwoord en klik op **Opslaan**.
+
+De instellingen en de geschiedenis staan in de map `data` naast `docker-compose.yml`.
+
+### Zelf bouwen (bijvoorbeeld zolang de repo privé is)
+
+```bash
+git clone https://github.com/B0bWa/next_heatpump_web.git
+cd next_heatpump_web
+docker build -t ghcr.io/b0bwa/next_heatpump_web:latest .
+docker compose up -d
+```
+
+### Proefdraaien zonder pomp
+
+Zet `NEXTHP_SIMULATE=1` in `docker-compose.yml`. De webapp toont dan een nep-pomp.
+
+## Op afstand
+
+Zet poort 8099 **niet** open in je router, want met de pagina kun je de pomp (straks) instellen. Gebruik in plaats daarvan:
+
+- [Tailscale](https://tailscale.com), gratis, op de computer en je telefoon.
+- Of een Cloudflare Tunnel.
+
+## Instellingen via omgevingsvariabelen
+
+| Variabele | Betekenis | Standaard |
+|---|---|---|
+| `NEXTHP_HOST` | IP-adres van de gateway | – |
+| `NEXTHP_PORT` | Modbus-poort | 502 |
+| `NEXTHP_SLAVE` | Modbus-adres van de pomp | 1 |
+| `NEXTHP_SCAN_INTERVAL` | Seconden tussen uitlezingen | 30 |
+| `NEXTHP_PASSWORD` | Wachtwoord van de pagina | – |
+| `NEXTHP_WEB_PORT` | Poort van de webpagina | 8099 |
+| `NEXTHP_SIMULATE` | `1` = nep-pomp | 0 |
+| `TZ` | Tijdzone | Europe/Amsterdam |
+
+## Hoe het in elkaar zit
+
+De rekenkern komt rechtstreeks uit de Home Assistant-integratie [next_heatpump_homey](https://github.com/B0bWa/next_heatpump_homey): uitlezen, COP, stooklijn, PI-regeling, gebouwmodel, fasebewaking en rapport. `nexthp_web/hacompat.py` levert de paar onderdelen van Home Assistant die die code gebruikt, zodat beide projecten dezelfde code delen. Bijwerken gaat zo:
+
+```bash
+python tools/sync_core.py ../next_heatpump_homey
+```
+
+Welke versie van de integratie erin zit, staat in `nexthp_web/core/SOURCE`.
+
+## Ontwikkelen
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+NEXTHP_DATA=./data NEXTHP_SIMULATE=1 python -m nexthp_web
+```
+
+## Met dank aan
+
+De registerkennis en veel ideeën komen van **HHI** ([org.hhi.adlar-heatpump](https://github.com/hhi/org.hhi.adlar-heatpump)).
