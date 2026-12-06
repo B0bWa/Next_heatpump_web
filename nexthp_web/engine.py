@@ -163,8 +163,12 @@ class Engine:
             return {}
         s = c.controls.settings
         pump = {}
+        dhw = (c.data or {}).get("DHW Tank Temp.")
+        no_dhw = c.data is not None and (dhw is None or dhw <= -40)   # geen tapwatervoeler
         for key, spec in controls_api.PUMP_CONTROLS.items():
             if not c.can_write(spec["reg"]):
+                continue
+            if key == "set_hot_water" and no_dhw:
                 continue
             item = {k: v for k, v in spec.items() if k not in ("reg", "options")}
             options = controls_api.options_for(c, key)

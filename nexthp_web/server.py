@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -125,6 +125,9 @@ async def logout(request: web.Request) -> web.Response:
 def _snapshot(state: dict, with_meta: bool) -> dict:
     engine: Engine | None = state.get("engine")
     data = (engine.coordinator.data if engine and engine.coordinator else None) or {}
+    dhw = data.get("DHW Tank Temp.")
+    if isinstance(dhw, (int, float)) and dhw <= -40:   # -50 = geen tapwatervoeler
+        data = {**data, "DHW Tank Temp.": None}
     out = {
         "type": "state",
         "status": engine.status() if engine else {"connected": False, "error": "Nog niet ingesteld"},

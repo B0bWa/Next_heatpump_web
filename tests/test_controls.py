@@ -134,3 +134,13 @@ async def test_tuya_controls_and_night(tmp_path, fake_tuya):
     assert engine.coordinator.controls.settings.get("night_active") is False
     assert fake_tuya.dps["5"] == "Boost"
     await engine.async_stop()
+
+
+async def test_no_hot_water_control_without_sensor(tmp_path, fake_tuya):
+    cfg = Config(connection="tuya", host="192.0.2.20", device_id="bf1", local_key="k" * 16)
+    engine = await _engine(tmp_path, cfg)                  # dp 38 = -50: geen voeler
+    assert "set_hot_water" not in engine.controls_state()["pump"]
+    fake_tuya.dps["38"] = 48
+    await engine.coordinator.async_refresh()
+    assert "set_hot_water" in engine.controls_state()["pump"]
+    await engine.async_stop()
