@@ -16,13 +16,14 @@ from aiohttp import WSMsgType, web
 
 from . import config as config_mod
 from . import meta
+from .controls_api import ControlError
 from .engine import Engine
 
 _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -128,7 +129,10 @@ def _snapshot(state: dict, with_meta: bool) -> dict:
         "type": "state",
         "status": engine.status() if engine else {"connected": False, "error": "Nog niet ingesteld"},
         "data": _clean(data),
+        "controls": _clean(engine.controls_state()) if engine else {},
     }
+    if engine:
+        out["controls"]["write_allowed"] = _write_allowed(state)
     if with_meta:
         out["meta"] = meta.build(data.keys())
         out["values_nl"] = meta.VALUES_NL
@@ -182,6 +186,41 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
     finally:
         state["clients"].discard(_push)
     return ws
+
+
+def _write_allowed(state: dict, request: web.Request | None = None) -> bool:
+    """Bedienen kan pas als er een wachtwoord is (of via HA-ingress / simulator)."""
+    if state["cfg"].password or state.get("simulate"):
+        return True
+    return bool(request is not None and request.headers.get("X-Ingress-Path")
+                and request.remote == "172.30.32.2")
+
+
+async def _control(request: web.Request, action) -> web.Response:
+    state = request.app[APP_KEY]
+    if not _write_allowed(state, request):
+        raise web.HTTPForbidden(text="Stel eerst een wachtwoord in (Instellingen) voordat je de pomp bedient.")
+    engine: Engine | None = state.get("engine")
+    if engine is None or engine.coordinator is None:
+        raise web.HTTPConflict(text="De webapp is nog niet met een pomp verbonden")
+    body = await request.json()
+    try:
+        await action(engine, body)
+    except ControlError as err:
+        return web.json_response({"ok": False, "message": str(err)}, status=400)
+    return web.json_response({"ok": True})
+
+
+async def api_pump(request: web.Request) -> web.Response:
+    return await _control(request, lambda e, b: e.async_write_pump(str(b.get("key")), b.get("value")))
+
+
+async def api_settings(request: web.Request) -> web.Response:
+    async def _set(engine, body):
+        if not isinstance(body, dict) or not body:
+            raise ControlError("Niets om te wijzigen")
+        await engine.async_set_settings(body)
+    return await _control(request, _set)
 
 
 async def api_config_get(request: web.Request) -> web.Response:
@@ -291,6 +330,8 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app.router.add_get("/api/config", api_config_get)
     app.router.add_post("/api/config", api_config_set)
     app.router.add_post("/api/test", api_test)
+    app.router.add_post("/api/pump", api_pump)
+    app.router.add_post("/api/settings", api_settings)
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(_on_startup)
     app.on_cleanup.append(_on_cleanup)

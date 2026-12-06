@@ -21,6 +21,7 @@
 
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
+  <button role="tab" data-tab="bediening">Bediening</button>
   <button role="tab" data-tab="waarden">Alle waarden</button>
   <button role="tab" data-tab="instellingen">Instellingen</button>
 </nav>
@@ -68,6 +69,78 @@
 
     <h3 class="section">Tellers</h3>
     <div class="list card" id="counters"></div>
+  </section>
+
+  <!-- Bediening -->
+  <section id="tab-bediening" class="panel hidden">
+    <div id="ctl-banner" class="banner warn hidden"></div>
+
+    <div class="card ctl">
+      <h2>Pomp</h2>
+      <div class="ctl-row">
+        <span class="k">Warmtepomp</span>
+        <span class="v"><button id="ctl-onoff" class="toggle" role="switch" aria-checked="false"><span></span></button></span>
+      </div>
+      <div class="confirm hidden" id="ctl-off-confirm">
+        <span>Warmtepomp uitzetten?</span>
+        <button class="danger" id="ctl-off-yes">Ja, uitzetten</button>
+        <button id="ctl-off-no">Annuleren</button>
+      </div>
+      <div class="ctl-row" data-key="mode"><span class="k">Modus</span><span class="v"><select id="ctl-mode"></select></span></div>
+      <div class="ctl-row" data-key="running_mode"><span class="k">Werkstand</span><span class="v seg" id="ctl-running"></span></div>
+      <div class="ctl-row" data-key="set_heating">
+        <span class="k">Setpoint verwarming<small id="ctl-heat-hint" class="hint hidden">geregeld door de stooklijn</small></span>
+        <span class="v stepper" data-for="set_heating"><button data-d="-1" aria-label="Lager">−</button><output>–</output><button data-d="1" aria-label="Hoger">+</button></span>
+      </div>
+      <div class="ctl-row" data-key="set_hot_water">
+        <span class="k">Setpoint tapwater</span>
+        <span class="v stepper" data-for="set_hot_water"><button data-d="-1" aria-label="Lager">−</button><output>–</output><button data-d="1" aria-label="Hoger">+</button></span>
+      </div>
+      <details class="more">
+        <summary>Meer</summary>
+        <div class="ctl-row" data-key="set_cooling">
+          <span class="k">Setpoint koelen</span>
+          <span class="v stepper" data-for="set_cooling"><button data-d="-1" aria-label="Lager">−</button><output>–</output><button data-d="1" aria-label="Hoger">+</button></span>
+        </div>
+        <div class="ctl-row" data-key="pump_curve">
+          <span class="k">Stooklijn van de pomp zelf<small class="hint" id="ctl-pcurve-hint"></small></span>
+          <span class="v"><select id="ctl-pump-curve"></select></span>
+        </div>
+      </details>
+      <p class="msg" id="ctl-msg"></p>
+    </div>
+
+    <div class="card ctl">
+      <div class="ctl-row head">
+        <h2>Stooklijn</h2>
+        <button id="ctl-curve-on" class="toggle" role="switch" aria-checked="false" aria-label="Stooklijn aan"><span></span></button>
+      </div>
+      <p class="hint">Sleep de twee punten om de lijn te verzetten. De webapp zet dan elke paar minuten het aanvoersetpoint op de waarde die bij de buitentemperatuur hoort; de stooklijn van de pomp zelf gaat zolang uit.</p>
+      <svg id="curve" viewBox="0 0 340 220" role="img" aria-label="Stooklijn: aanvoertemperatuur tegen buitentemperatuur"></svg>
+      <div class="curve-status" id="curve-status"></div>
+      <div class="grid2">
+        <label>Aanvoer bij −10 °C <input type="number" data-setting="curve_supply_at_minus10" min="25" max="60" step="1"></label>
+        <label>Aanvoer bij 15 °C <input type="number" data-setting="curve_supply_at_15" min="20" max="50" step="1"></label>
+        <label>Minimaal <input type="number" data-setting="curve_min" min="20" max="50" step="1"></label>
+        <label>Maximaal <input type="number" data-setting="curve_max" min="25" max="60" step="1"></label>
+      </div>
+      <p class="msg" id="curve-msg"></p>
+    </div>
+
+    <div class="card ctl">
+      <div class="ctl-row head">
+        <h2>Nachtstand <span class="chip on hidden" id="night-active">nu actief</span></h2>
+        <button id="ctl-night-on" class="toggle" role="switch" aria-checked="false" aria-label="Nachtstand aan"><span></span></button>
+      </div>
+      <p class="hint" id="night-hint">'s Nachts in Eco-stand met een lagere compressor- en ventilatorgrens: stiller en zuiniger. Overdag zet hij alles terug.</p>
+      <div class="grid2">
+        <label>Van <input type="time" data-setting="night_start"></label>
+        <label>Tot <input type="time" data-setting="night_end"></label>
+        <label class="night-limit">Compressor max (Hz) <input type="number" data-setting="night_max_freq" min="20" max="70" step="1"></label>
+        <label class="night-limit">Ventilator max (Hz, 0 = niet) <input type="number" data-setting="night_max_fan" min="0" max="60" step="1"></label>
+      </div>
+      <p class="msg" id="night-msg"></p>
+    </div>
   </section>
 
   <!-- Alle waarden -->

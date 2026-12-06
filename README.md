@@ -10,12 +10,12 @@ Een webapp voor de **Heative Next R290** (gelijk aan de **Adlar Aurora II**): ui
 |---|---|---|
 | 1 | Gedeelde rekenkern met de HA-integratie | ✅ |
 | 2 | Live overzicht, alle waarden, verbinding instellen, login | ✅ |
-| 3 | Bediening en grafische stooklijn | gepland |
+| 3 | Bediening en grafische stooklijn, nachtstand | ✅ |
 | 4 | Geschiedenis, COP-grafieken en weekrapport | gepland |
 | 5 | Slimme regeling, fasebewaking, MQTT naar Home Assistant, weer via Open-Meteo | gepland |
 | 6 | Home Assistant-add-on en handleiding | gepland |
 
-<img src="docs/overzicht-telefoon.png" width="300" alt="Overzicht op een telefoon">
+<img src="docs/overzicht-telefoon.png" width="260" alt="Overzicht op een telefoon"> <img src="docs/bediening-telefoon.png" width="260" alt="Bediening met stooklijn op een telefoon">
 
 ## Wat je nodig hebt
 
@@ -53,6 +53,16 @@ docker compose up -d
 ### Proefdraaien zonder pomp
 
 Zet `NEXTHP_SIMULATE=1` in `docker-compose.yml`. De webapp toont dan een nep-pomp.
+
+## Bediening
+
+Op het tabblad **Bediening**:
+
+- **Pomp:** aan/uit (met bevestiging), modus, werkstand (Standaard/Boost/Eco), setpoints voor verwarming en tapwater, en de ingebouwde stooklijn van de pomp.
+- **Stooklijn:** sleep de punten bij −10 °C en 15 °C. De webapp zet dan het aanvoersetpoint op de waarde die bij de (gemiddelde) buitentemperatuur hoort, en zet de stooklijn van de pomp zelf zolang uit. Gaat de stooklijn van de webapp uit, dan komt de oude pompstooklijn terug.
+- **Nachtstand:** tussen twee tijden Eco met een lagere compressor- en ventilatorgrens. Via Tuya alleen de Eco-stand, omdat de grenzen via Tuya niet in te stellen zijn.
+
+Bedienen kan pas als er een **wachtwoord** is ingesteld. Zonder wachtwoord is de pagina alleen om te kijken.
 
 ## Op afstand
 

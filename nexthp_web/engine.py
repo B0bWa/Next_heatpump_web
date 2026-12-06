@@ -11,8 +11,10 @@ from . import hacompat
 hacompat.install()
 
 from .config import Config  # noqa: E402
+from . import controls_api  # noqa: E402
+from .controls_api import ControlError  # noqa: E402
 from .core.adaptive import Adaptive  # noqa: E402
-from .core.controls import Controls, Settings  # noqa: E402
+from .core.controls import REG_SILENT_COMP_FREQ, Controls, Settings  # noqa: E402
 from .core.coordinator import NextCoordinator  # noqa: E402
 from .core.diagnostics_report import Diagnostics  # noqa: E402
 from .core.tuya import TuyaCoordinator  # noqa: E402
@@ -116,6 +118,70 @@ class Engine:
                 cb()
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Fout bij doorgeven update")
+
+    # ── bediening ──
+    async def async_write_pump(self, key: str, value) -> None:
+        c = self.coordinator
+        if c is None or not c.last_update_success:
+            raise ControlError("Geen verbinding met de pomp")
+        reg, raw = controls_api.pump_register_value(key, value)
+        if not c.can_write(reg):
+            raise ControlError("Dit kan niet via deze verbinding")
+        options = controls_api.options_for(c, key)
+        if options is not None and value not in options:
+            raise ControlError("Deze keuze kan niet via deze verbinding")
+        if key == "set_heating" and c.controls.settings.get("curve_enabled"):
+            raise ControlError("De stooklijn van de webapp regelt het setpoint; zet die eerst uit")
+        if key == "pump_curve" and c.controls.settings.get("curve_enabled"):
+            raise ControlError("De stooklijn van de webapp staat aan; de pompstooklijn blijft dan uit")
+        ok = await self.hass.async_add_executor_job(c.write_register, reg, raw)
+        if not ok:
+            raise ControlError("De pomp nam de wijziging niet aan")
+        _LOGGER.info("Webpagina: %s → %s", key, value)
+        await c.async_request_refresh()
+
+    async def async_set_settings(self, changes: dict) -> None:
+        c = self.coordinator
+        settings = c.controls.settings
+        clean = {k: controls_api.setting_value(k, v) for k, v in changes.items()}
+        merged = {k: clean.get(k, settings.get(k)) for k in ("curve_min", "curve_max")}
+        if merged["curve_min"] > merged["curve_max"]:
+            raise ControlError("De minimale aanvoer moet lager zijn dan de maximale")
+        for key, value in clean.items():
+            settings.set(key, value)
+        if getattr(c.controls, "adaptive", None) is not None:
+            c.controls.adaptive._last_cycle = 0
+        _LOGGER.info("Webpagina: instellingen %s", clean)
+        if c.last_update_success:
+            await c.async_request_refresh()
+        else:
+            self._notify()
+
+    def controls_state(self) -> dict:
+        c = self.coordinator
+        if c is None or c.controls is None:
+            return {}
+        s = c.controls.settings
+        pump = {}
+        for key, spec in controls_api.PUMP_CONTROLS.items():
+            if not c.can_write(spec["reg"]):
+                continue
+            item = {k: v for k, v in spec.items() if k not in ("reg", "options")}
+            options = controls_api.options_for(c, key)
+            if options is not None:
+                item["options"] = options
+            pump[key] = item
+        return {
+            "pump": pump,
+            "settings": {k: s.get(k) for k in controls_api.SETTINGS_SPEC},
+            "settings_spec": controls_api.SETTINGS_SPEC,
+            "curve": dict(c.controls.curve_info or {}),
+            "night_active": bool(s.get("night_active")),
+            "night_limits": c.can_write(REG_SILENT_COMP_FREQ),
+            "write_allowed": self.write_allowed,
+        }
+
+    write_allowed: bool = True
 
     # ── toestand voor de webpagina ──
     @property
