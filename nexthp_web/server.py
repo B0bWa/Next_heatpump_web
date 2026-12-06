@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -162,6 +162,7 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
             queue.put_nowait(True)
 
     state["clients"].add(_push)
+    state["sockets"].add(ws)
     try:
         await ws.send_str(_dumps(_snapshot(state, True)))
         engine = state.get("engine")
@@ -188,6 +189,7 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
         reader.cancel()
     finally:
         state["clients"].discard(_push)
+        state["sockets"].discard(ws)
     return ws
 
 
@@ -312,6 +314,14 @@ async def _on_startup(app: web.Application) -> None:
     await restart_engine(app)
 
 
+async def _on_shutdown(app: web.Application) -> None:
+    """Open pagina's direct loslaten, anders wacht stoppen tot Docker hem afschiet."""
+    from aiohttp import WSCloseCode  # noqa: PLC0415
+
+    for ws in list(app[APP_KEY]["sockets"]):
+        await ws.close(code=WSCloseCode.GOING_AWAY, message=b"herstart")
+
+
 async def _on_cleanup(app: web.Application) -> None:
     engine = app[APP_KEY].get("engine")
     if engine is not None:
@@ -322,7 +332,7 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app = web.Application(middlewares=[auth_middleware])
     app[APP_KEY] = {
         "cfg": cfg, "data_dir": data_dir, "secret": _secret(data_dir),
-        "engine": None, "clients": set(), "simulate": simulate,
+        "engine": None, "clients": set(), "sockets": set(), "simulate": simulate,
     }
     app.router.add_get("/", index)
     app.router.add_get("/api/session", session)
@@ -337,5 +347,6 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app.router.add_post("/api/settings", api_settings)
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(_on_startup)
+    app.on_shutdown.append(_on_shutdown)
     app.on_cleanup.append(_on_cleanup)
     return app

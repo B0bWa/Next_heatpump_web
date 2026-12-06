@@ -25,7 +25,8 @@ def main() -> None:
         logging.getLogger(__name__).warning("Simulator actief: er wordt geen echte pomp uitgelezen")
     from .server import create_app
 
-    web.run_app(create_app(cfg, data_dir, simulate), port=cfg.web_port, access_log=None)
+    web.run_app(create_app(cfg, data_dir, simulate), port=cfg.web_port, access_log=None,
+               shutdown_timeout=3)
 
 
 if __name__ == "__main__":
