@@ -2,7 +2,7 @@
 // Next Heatpump Web — live overzicht (alleen uitlezen)
 
 const $ = (s) => document.querySelector(s);
-const S = { data: {}, meta: {}, status: {}, ws: null, retry: 1000 };
+const S = { data: {}, meta: {}, status: {}, ws: null, retry: 1000, vnl: {} };
 
 const MODE_NL = {
   "Cooling": "Koelen", "Heating": "Verwarmen", "Hot Water": "Tapwater",
@@ -26,7 +26,8 @@ function fmt(v, unit) {
   if (v === null || v === undefined || v === "") return "–";
   if (typeof v === "boolean") return v ? "aan" : "uit";
   if (Array.isArray(v)) return v.length ? v.join(", ") : "geen";
-  if (typeof v === "object") return JSON.stringify(v);
+  if (typeof v === "object") return "–";
+  if (typeof v === "string" && S.vnl[v]) v = S.vnl[v];
   if (typeof v === "number") {
     const d = Math.abs(v) >= 100 || Number.isInteger(v) ? 0 : Math.abs(v) >= 10 ? 1 : 2;
     v = v.toLocaleString("nl-NL", { maximumFractionDigits: d });
@@ -132,6 +133,7 @@ function renderAll() {
   const open = new Set([...document.querySelectorAll("details.group[open]")].map((e) => e.dataset.g));
   const groups = {};
   for (const [k, v] of Object.entries(S.data)) {
+    if (v !== null && typeof v === "object" && !Array.isArray(v)) continue;  // tabellen (bijv. SCOP-bakken) horen niet in deze lijst
     if (!showEmpty && (v === null || (Array.isArray(v) && !v.length))) continue;
     const m = S.meta[k] || {};
     let shown = v;
@@ -186,6 +188,7 @@ function connect() {
     S.data = msg.data || {};
     S.status = msg.status || {};
     if (msg.meta) S.meta = { ...S.meta, ...msg.meta };
+    if (msg.values_nl) S.vnl = msg.values_nl;
     S.retry = 1000;
     render();
   };

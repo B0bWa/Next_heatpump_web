@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (b773a83). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (0014947). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Constants for Next Heatpump integration."""
 

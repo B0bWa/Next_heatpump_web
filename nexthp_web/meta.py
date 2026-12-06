@@ -48,6 +48,44 @@ LABELS_NL = {
     "Unit Power Consumption": "Energieteller pomp",
     "Electrical Energy": "Elektriciteit vandaag",
     "Boiler Possibly Active": "CV-ketel bijverwarming",
+    # Tuya en berekende waarden
+    "Unit Temperature Control Mode": "Regelen op",
+    "Hot Water Setting Curve": "Stooklijn tapwater",
+    "Heating Setting Curve": "Stooklijn verwarming",
+    "EVI Valve Open Step": "EVI-ventiel",
+    "Running Status: System Frosting": "Ontdooien",
+    "Running Status: Unit Operation": "Compressor draait",
+    "Temp.Set Hot Water": "Setpoint tapwater",
+    "Economizer Inlet Temp. T8": "Economizer in (T8)",
+    "Economizer Outlet Temp. T9": "Economizer uit (T9)",
+    "B Phase Input Current": "Stroom fase B",
+    "C Phase Input Current": "Stroom fase C",
+    "B Phase Input Voltage": "Spanning fase B",
+    "C Phase Input Voltage": "Spanning fase C",
+    "Fault Code": "Storingscode",
+    "Electrical Power Source": "Bron elektrisch vermogen",
+    "Defrost Heat": "Warmteverlies ontdooien",
+    "Defrost Count": "Ontdooiingen totaal",
+    "Defrost Time": "Ontdooitijd vandaag",
+    "Boiler Detection": "CV-ketel herkenning",
+    "COP Method": "COP-berekening",
+    "COP 1h": "COP 1 uur",
+    "Season Heat": "Warmte dit seizoen",
+    "Season Electrical Energy": "Elektriciteit dit seizoen",
+    "Active Faults": "Actieve storingen",
+    "Health Issues": "Aandachtspunten",
+    "Health Status": "Gezondheid",
+}
+
+# Vertaling van tekstwaarden (alleen weergave)
+VALUES_NL = {
+    "Off": "Uit", "OFF": "Uit", "On": "Aan", "internal": "intern", "external": "externe meter",
+    "Inlet (T6)": "Retour (T6)", "Outlet (T7)": "Aanvoer (T7)",
+    "Heating": "Verwarmen", "Cooling": "Koelen", "Hot Water": "Tapwater",
+    "Floor Heating": "Vloerverwarming", "Hot Water + Heating": "Tapwater + verwarmen",
+    "Hot Water + Cooling": "Tapwater + koelen", "Hot Water + Floor Heating": "Tapwater + vloer",
+    "Standard Mode": "Standaard", "Silent Mode": "Stil", "Eco Mode": "Eco", "Turbo Mode": "Turbo",
+    "Normal": "Normaal", "Boost": "Boost", "ECO": "Eco",
 }
 
 MODE_NL = {

@@ -97,3 +97,25 @@ async def test_fresh_install_never_writes(data_dir):
         await engine.coordinator.async_refresh()
     await engine.async_stop()
     assert simulator.SIM.writes == []
+
+
+def test_tuya_values_from_real_pump():
+    """Ruwe Tuya-waarden zoals een Next R290 (V4.25) ze geeft."""
+    from nexthp_web.core import tuya
+
+    def dp(n, raw):
+        name, conv = tuya.READ_MAP[n]
+        return name, conv(raw)
+
+    assert dp(103, 2340) == ("Unit Input Voltage", 234.0)
+    assert dp(102, 5130) == ("Unit Input Current", 5.13)
+    assert dp(38, -50) == ("DHW Tank Temp.", None)
+    assert dp(38, 48) == ("DHW Tank Temp.", 48.0)
+
+
+def test_dutch_labels_cover_tuya():
+    from nexthp_web.core import tuya
+    from nexthp_web.meta import LABELS_NL
+
+    missing = [v[0] for v in tuya.READ_MAP.values() if v[0] not in LABELS_NL]
+    assert missing == []

@@ -22,7 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -131,6 +131,7 @@ def _snapshot(state: dict, with_meta: bool) -> dict:
     }
     if with_meta:
         out["meta"] = meta.build(data.keys())
+        out["values_nl"] = meta.VALUES_NL
     return out
 
 

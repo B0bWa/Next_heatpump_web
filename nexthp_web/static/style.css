@@ -105,8 +105,8 @@ h3.section { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; 
 .list { padding: 4px 16px; }
 .row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
-.row .k { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
-.row .v { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .k { color: var(--muted); flex: 1 1 auto; min-width: 7em; overflow-wrap: anywhere; }
+.row .v { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; max-width: 60%; overflow-wrap: anywhere; }
 
 .filterbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 8px; }
 .filterbar input[type=search] { flex: 1 1 220px; }
