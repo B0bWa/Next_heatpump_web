@@ -11,11 +11,13 @@ Een webapp voor de **Heative Next R290** (gelijk aan de **Adlar Aurora II**): ui
 | 1 | Gedeelde rekenkern met de HA-integratie | ✅ |
 | 2 | Live overzicht, alle waarden, verbinding instellen, login | ✅ |
 | 3 | Bediening en grafische stooklijn, nachtstand | ✅ |
-| 4 | Geschiedenis, COP-grafieken en weekrapport | gepland |
-| 5 | Slimme regeling, fasebewaking, MQTT naar Home Assistant, weer via Open-Meteo | gepland |
-| 6 | Home Assistant-add-on en handleiding | gepland |
+| 4 | Geschiedenis, COP-grafieken en weekrapport | ✅ |
+| 5 | Slimme regeling, fasebewaking, MQTT naar Home Assistant, weer via Open-Meteo | ✅ |
+| 6 | Home Assistant-add-on en handleiding | ✅ |
 
-<img src="docs/overzicht-telefoon.png" width="260" alt="Overzicht op een telefoon"> <img src="docs/bediening-telefoon.png" width="260" alt="Bediening met stooklijn op een telefoon">
+<img src="docs/overzicht-telefoon.png" width="260" alt="Overzicht op een telefoon"> <img src="docs/bediening-telefoon.png" width="260" alt="Bediening met stooklijn op een telefoon"> <img src="docs/grafieken-telefoon.png" width="260" alt="Grafieken op een telefoon">
+
+**Alles over installeren, instellen, MQTT en problemen oplossen staat in de [handleiding](docs/handleiding.md).**
 
 ## Wat je nodig hebt
 
@@ -49,6 +51,10 @@ cd Next_heatpump_web
 docker build -t ghcr.io/b0bwa/next_heatpump_web:latest .
 docker compose up -d
 ```
+
+### Als Home Assistant-add-on
+
+Instellingen → Add-ons → Add-on Store → ⋮ → Repositories → `https://github.com/B0bWa/Next_heatpump_web`, en installeer **Warmtepomp (Next / Aurora II)**. Hij verschijnt in de zijbalk; inloggen gaat via Home Assistant.
 
 ### Proefdraaien zonder pomp
 

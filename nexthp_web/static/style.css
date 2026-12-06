@@ -178,3 +178,34 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 10px 0 4px
 .curve-status { font-size: 14px; color: var(--muted); min-height: 1.4em; }
 .curve-status b { color: var(--text); }
 @media (max-width: 420px) { .tabs button { padding: 8px 9px; font-size: 14px; } .ctl-row select { min-width: 130px; } .seg button { padding: 6px 9px; } }
+
+/* ── fase 4/5 ── */
+.status-box { background: var(--chip); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 8px 0; }
+.status-box:empty { display: none; }
+.status-box b { font-weight: 650; }
+.status-box .warn { color: var(--warn); font-weight: 600; }
+.range { margin-bottom: 12px; }
+.chart { margin-bottom: 12px; overflow: hidden; }
+.chart h3 { margin: 0 0 6px; font-size: 15px; }
+.uplot { font-family: inherit; }
+.u-legend { font-size: 12px; color: var(--muted); }
+.u-legend .u-marker { border-radius: 3px; }
+.uplot .u-axis { color: var(--muted); }
+h3.sub { font-size: 15px; margin: 18px 0 4px; }
+.input-row { display: grid; grid-template-columns: 1.2fr 1fr .6fr; gap: 8px; align-items: end; }
+.input-row label { margin: 6px 0; }
+.input-row .now { font-size: 12px; color: var(--muted); padding-bottom: 12px; }
+.report { margin-top: 8px; font-size: 14px; }
+.report h3 { font-size: 15px; margin: 16px 0 6px; }
+.report h4 { font-size: 14px; margin: 12px 0 4px; }
+.report table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+.report td, .report th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; }
+.report td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.report ul { padding-left: 20px; margin: 6px 0; }
+.issue { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.issue:last-child { border-bottom: 0; }
+.issue.warning b { color: var(--warn); }
+code { background: var(--chip); padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+@media (max-width: 520px) { .input-row { grid-template-columns: 1fr 1fr; } .input-row .now { grid-column: span 2; padding: 0; } }
+.ctl-row input { width: 110px; margin: 0; }
+.ctl-row input[type=time] { width: 120px; }

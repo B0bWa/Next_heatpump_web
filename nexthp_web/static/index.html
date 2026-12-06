@@ -8,6 +8,7 @@
 <link rel="manifest" href="static/manifest.webmanifest">
 <link rel="icon" href="static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="static/icon.svg">
+<link rel="stylesheet" href="static/uplot.min.css">
 <link rel="stylesheet" href="static/style.css">
 </head>
 <body>
@@ -22,6 +23,8 @@
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
   <button role="tab" data-tab="bediening">Bediening</button>
+  <button role="tab" data-tab="grafieken">Grafieken</button>
+  <button role="tab" data-tab="diagnose">Diagnose</button>
   <button role="tab" data-tab="waarden">Alle waarden</button>
   <button role="tab" data-tab="instellingen">Instellingen</button>
 </nav>
@@ -124,6 +127,14 @@
         <label>Minimaal <input type="number" data-setting="curve_min" min="20" max="50" step="1"></label>
         <label>Maximaal <input type="number" data-setting="curve_max" min="25" max="60" step="1"></label>
       </div>
+      <details class="more">
+        <summary>Correcties voor wind en kamertemperatuur</summary>
+        <div class="grid2">
+          <label>Wind (°C per 10 km/h) <input type="number" data-setting="wind_factor" min="0" max="2" step="0.1"></label>
+          <label>Kamer (°C per °C te koud) <input type="number" data-setting="room_factor" min="0" max="5" step="0.5"></label>
+        </div>
+        <p class="hint" id="corr-hint"></p>
+      </details>
       <p class="msg" id="curve-msg"></p>
     </div>
 
@@ -140,6 +151,54 @@
         <label class="night-limit">Ventilator max (Hz, 0 = niet) <input type="number" data-setting="night_max_fan" min="0" max="60" step="1"></label>
       </div>
       <p class="msg" id="night-msg"></p>
+    </div>
+
+    <div class="card ctl">
+      <div class="ctl-row head"><h2>Slimme regeling</h2></div>
+      <p class="hint">Leert hoe je huis opwarmt en afkoelt, en stuurt de aanvoer bij op de kamertemperatuur. "Meekijken" rekent en adviseert zonder iets te veranderen; "Actief" neemt het setpoint over van de stooklijn.</p>
+      <div class="status-box" id="adaptive-status"></div>
+      <div id="adaptive-rows"></div>
+      <details class="more"><summary>Gevorderd</summary><div id="adaptive-adv"></div></details>
+      <p class="msg" id="adaptive-msg"></p>
+    </div>
+
+    <div class="card ctl">
+      <div class="ctl-row head"><h2>Fasebewaking</h2></div>
+      <p class="hint">Wordt de stroom op de fase van de pomp te hoog (bijv. wasmachine, oven en pomp tegelijk), dan zet de webapp de pomp zuinig (Eco en een lage compressorgrens) en zo nodig uit. Is de stroom 5 minuten laag, dan zet hij alles terug.</p>
+      <div class="status-box" id="guard-status"></div>
+      <div id="guard-rows"></div>
+      <p class="msg" id="guard-msg"></p>
+    </div>
+  </section>
+
+  <!-- Grafieken -->
+  <section id="tab-grafieken" class="panel hidden">
+    <div class="seg range" id="range">
+      <button data-r="6h">6 uur</button><button data-r="24h" aria-pressed="true">24 uur</button><button data-r="7d">7 dagen</button><button data-r="30d">30 dagen</button>
+    </div>
+    <div class="card chart"><h3>Temperaturen</h3><div id="ch-temp"></div></div>
+    <div class="card chart"><h3>Vermogen en compressor</h3><div id="ch-power"></div></div>
+    <div class="card chart"><h3>COP</h3><div id="ch-cop"></div></div>
+    <div class="card chart"><h3>Per dag</h3><div id="ch-daily"></div>
+      <div class="list" id="daily-table"></div>
+    </div>
+    <p class="hint" id="chart-hint"></p>
+  </section>
+
+  <!-- Diagnose -->
+  <section id="tab-diagnose" class="panel hidden">
+    <div class="card">
+      <h2>Gezondheid</h2>
+      <div id="health"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="ctl-row head">
+        <h2>Rapport</h2>
+        <button class="primary" id="report-make">Rapport maken</button>
+      </div>
+      <div class="ctl-row"><span class="k">Elke maandag om 08:05 een weekrapport</span><span class="v"><button class="toggle" role="switch" aria-checked="false" data-setting-bool="report_enabled" data-msg="#report-msg"><span></span></button></span></div>
+      <p class="msg" id="report-msg"></p>
+      <div class="report" id="report"></div>
     </div>
   </section>
 
@@ -183,12 +242,48 @@
 
       <h2>Beveiliging</h2>
       <label>Nieuw wachtwoord <input name="password" type="password" autocomplete="new-password" placeholder="(ongewijzigd)"></label>
-      <p class="hint">Met deze pagina kun je de pomp straks ook bedienen. Zet hem niet open via je router; gebruik voor toegang op afstand Tailscale of een tunnel.</p>
+      <p class="hint">Met deze pagina kun je de pomp bedienen; zonder wachtwoord kan dat niet. Zet hem niet open via je router; gebruik voor toegang op afstand Tailscale of een tunnel.</p>
       <p class="hint" id="version"></p>
+    </form>
+
+    <form id="weather-form" class="card narrow" style="margin-top:12px">
+      <h2>Weer en locatie</h2>
+      <p class="hint">Gratis weergegevens van Open-Meteo (geen account nodig) voor de windcorrectie van de stooklijn, en de stand van de zon voor de slimme regeling.</p>
+      <label class="check"><input type="checkbox" name="weather_enabled"> Weer gebruiken</label>
+      <div class="row2">
+        <label>Breedtegraad <input name="latitude" inputmode="decimal" placeholder="52.09"></label>
+        <label>Lengtegraad <input name="longitude" inputmode="decimal" placeholder="5.12"></label>
+      </div>
+      <div class="buttons">
+        <button type="button" id="geo">Mijn locatie gebruiken</button>
+        <button type="submit" class="primary">Opslaan</button>
+      </div>
+      <p class="msg" id="weather-msg"></p>
+      <p class="hint" id="weather-state"></p>
+    </form>
+
+    <form id="mqtt-form" class="card narrow" style="margin-top:12px">
+      <h2>MQTT</h2>
+      <p class="hint">Haal waarden binnen die de pomp zelf niet heeft (kamertemperatuur, stroom op de fase, een externe kWh-meter, stroomprijzen) en geef de pomp door aan Home Assistant. Laat de server leeg om MQTT niet te gebruiken.</p>
+      <div class="row2">
+        <label>Server <input name="host" placeholder="192.168.2.10"></label>
+        <label>Poort <input name="port" type="number" value="1883"></label>
+        <label>Gebruiker <input name="username" autocomplete="off"></label>
+        <label>Wachtwoord <input name="password" type="password" autocomplete="new-password" placeholder="(ongewijzigd)"></label>
+      </div>
+      <label>Basistopic <input name="base_topic" placeholder="warmtepomp"></label>
+      <label class="check"><input type="checkbox" name="discovery" checked> Aanmelden bij Home Assistant (MQTT-discovery)</label>
+      <h3 class="sub">Externe waarden</h3>
+      <p class="hint">Per waarde het MQTT-topic. Is het bericht JSON, vul dan de sleutel in (bijv. <code>temperature</code> of <code>current_l1</code>).</p>
+      <div id="mqtt-inputs"></div>
+      <div class="buttons"><button type="submit" class="primary">Opslaan</button></div>
+      <p class="msg" id="mqtt-msg"></p>
+      <p class="hint" id="mqtt-state"></p>
     </form>
   </section>
 </main>
 
+<script src="static/uplot.min.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>

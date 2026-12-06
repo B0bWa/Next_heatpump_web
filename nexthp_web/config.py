@@ -26,7 +26,13 @@ class Config:
     # Webserver
     web_port: int = 8099
     password: str = ""                  # leeg = geen login (alleen in een vertrouwd netwerk)
-    # Externe waarden (komen in fase 5 via MQTT / Open-Meteo)
+    # Weer van Open-Meteo (gratis, zonder sleutel) voor windcorrectie en zonnestand
+    weather_enabled: bool = False
+    latitude: float | None = None
+    longitude: float | None = None
+    # MQTT: externe waarden binnenhalen en (optioneel) alles doorgeven aan Home Assistant
+    mqtt: dict = field(default_factory=dict)
+    # Gevorderd: eigen entiteitsnamen voor externe waarden (overschrijft MQTT)
     external: dict = field(default_factory=dict)
 
     @property
@@ -42,7 +48,34 @@ _ENV = {
     "device_id": "NEXTHP_DEVICE_ID", "local_key": "NEXTHP_LOCAL_KEY",
     "protocol": "NEXTHP_PROTOCOL", "web_port": "NEXTHP_WEB_PORT",
     "password": "NEXTHP_PASSWORD",
+    "latitude": "NEXTHP_LATITUDE", "longitude": "NEXTHP_LONGITUDE",
 }
+
+# Externe waarden die via MQTT binnen kunnen komen → entiteitsnaam voor de rekenkern
+MQTT_INPUTS = {
+    "room": ("climate.mqtt_room", "°C", "Kamertemperatuur"),
+    "room_setpoint": (None, "°C", "Thermostaat-setpoint"),
+    "phase_current": ("sensor.mqtt_phase_current", "A", "Stroom op de fase van de pomp"),
+    "power": ("sensor.mqtt_power", "W", "Vermogen pomp (externe meter)"),
+    "energy": ("sensor.mqtt_energy", "kWh", "Energieteller pomp (externe meter)"),
+    "price": ("sensor.mqtt_price", "€/kWh", "Stroomprijs (met prijslijst)"),
+    "solar": ("sensor.mqtt_solar", "W", "Zonnepanelen"),
+}
+WEATHER_ENTITY = "weather.open_meteo"
+
+
+def entity_map(cfg: "Config") -> dict:
+    """Welke entiteit de kern voor elke externe waarde gebruikt."""
+    out: dict = {}
+    if cfg.weather_enabled and cfg.latitude is not None and cfg.longitude is not None:
+        out["weather"] = WEATHER_ENTITY
+    inputs = (cfg.mqtt or {}).get("inputs") or {}
+    if (cfg.mqtt or {}).get("host"):
+        for key, (entity, _unit, _label) in MQTT_INPUTS.items():
+            if entity and (inputs.get(key) or {}).get("topic"):
+                out["room" if key == "room" else key] = entity
+    out.update({k: v for k, v in (cfg.external or {}).items() if v})
+    return out
 
 
 def _coerce(name: str, value):
@@ -51,6 +84,8 @@ def _coerce(name: str, value):
         return int(value)
     if kind in ("bool", bool):
         return str(value).lower() in ("1", "true", "yes", "ja", "on")
+    if kind == "float | None":
+        return None if value in (None, "") else float(value)
     return value
 
 
@@ -66,8 +101,9 @@ def load(data_dir: str = DATA_DIR) -> Config:
         with open(options, encoding="utf-8") as fh:
             raw = {**json.load(fh), **raw}
     known = {f.name for f in fields(Config)}
-    cfg = Config(**{k: _coerce(k, v) for k, v in raw.items() if k in known and k != "external"},
-                 external=raw.get("external") or {})
+    dicts = ("external", "mqtt")
+    cfg = Config(**{k: _coerce(k, v) for k, v in raw.items() if k in known and k not in dicts},
+                 external=raw.get("external") or {}, mqtt=raw.get("mqtt") or {})
     for name, env in _ENV.items():
         if os.environ.get(env):
             setattr(cfg, name, _coerce(name, os.environ[env]))

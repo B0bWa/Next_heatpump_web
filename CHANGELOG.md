@@ -1,0 +1,26 @@
+# Wijzigingen
+
+## 0.3.0 — 06-12-2026
+
+- Grafieken: temperaturen, vermogen en COP over 6 uur tot 30 dagen; warmte, stroom en COP per dag. Geschiedenis in SQLite, weggeschreven in blokken (SD-vriendelijk).
+- Diagnose: gezondheidscheck en (wekelijks) rapport.
+- Weer van Open-Meteo en de zonnestand, voor windcorrectie en de slimme regeling.
+- MQTT: kamertemperatuur, thermostaat-setpoint, fasestroom, externe kWh-meter, stroomprijs en zonnepanelen binnenhalen; de pomp doorgeven aan Home Assistant (discovery, met bediening).
+- Bediening: slimme regeling, fasebewaking en correcties voor wind en kamertemperatuur.
+- Home Assistant-add-on met ingress (zijbalk).
+- Handleiding (docs/handleiding.md).
+
+## 0.2.2 — 06-12-2026
+- Sneller stoppen bij bijwerken.
+
+## 0.2.1 — 06-12-2026
+- Geen tapwater-bediening zonder tapwatervoeler.
+
+## 0.2.0 — 06-12-2026
+- Bediening, grafische stooklijn en nachtstand.
+
+## 0.1.1 — 06-12-2026
+- Tuya: spanning, tapwatervoeler, Nederlandse namen.
+
+## 0.1.0 — 02-12-2026
+- Eerste versie: live overzicht, alle waarden, verbinding instellen, login.

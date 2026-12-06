@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -228,13 +228,58 @@ async def api_settings(request: web.Request) -> web.Response:
     return await _control(request, _set)
 
 
+# ── geschiedenis en rapport ──────────────────────────────────────────────
+def _engine_or_409(request: web.Request) -> Engine:
+    engine = request.app[APP_KEY].get("engine")
+    if engine is None or engine.history is None:
+        raise web.HTTPConflict(text="De webapp is nog niet met een pomp verbonden")
+    return engine
+
+
+async def api_history(request: web.Request) -> web.Response:
+    engine = _engine_or_409(request)
+    rng = request.query.get("range", "24h")
+    data = await asyncio.get_running_loop().run_in_executor(None, engine.history.series, rng)
+    return web.json_response(data)
+
+
+async def api_daily(request: web.Request) -> web.Response:
+    engine = _engine_or_409(request)
+    days = max(1, min(400, int(request.query.get("days", "60"))))
+    data = await asyncio.get_running_loop().run_in_executor(None, engine.history.daily, days)
+    return web.json_response(data)
+
+
+async def api_report_get(request: web.Request) -> web.Response:
+    engine = _engine_or_409(request)
+    diag = engine.coordinator.diagnostics
+    return web.json_response(_clean({
+        "last_report": diag.last_report or {}, "issues": diag.issues,
+        "connection_pct": diag.connection_pct(),
+    }), dumps=_dumps)
+
+
+async def api_report_make(request: web.Request) -> web.Response:
+    engine = _engine_or_409(request)
+    body = await request.json() if request.can_read_body else {}
+    days = body.get("days")
+    report = await engine.coordinator.diagnostics.async_generate(float(days) if days else None, notify=False)
+    return web.json_response(_clean(report), dumps=_dumps)
+
+
 async def api_config_get(request: web.Request) -> web.Response:
     cfg = request.app[APP_KEY]["cfg"]
     data = asdict(cfg)
     data["password"] = ""
     data["password_set"] = bool(cfg.password)
-    data["local_key"] = "" if cfg.local_key else ""
+    data["local_key"] = ""
     data["local_key_set"] = bool(cfg.local_key)
+    mqtt = dict(data.get("mqtt") or {})
+    data["mqtt_password_set"] = bool(mqtt.get("password"))
+    mqtt["password"] = ""
+    data["mqtt"] = mqtt
+    from .config import MQTT_INPUTS  # noqa: PLC0415
+    data["mqtt_inputs"] = {k: {"unit": u, "label": label} for k, (_e, u, label) in MQTT_INPUTS.items()}
     return web.json_response(data)
 
 
@@ -250,6 +295,22 @@ async def api_config_set(request: web.Request) -> web.Response:
         cfg.local_key = str(body["local_key"])
     if body.get("password"):
         cfg.password = str(body["password"])
+    if "weather_enabled" in body:
+        cfg.weather_enabled = bool(body["weather_enabled"])
+    for key in ("latitude", "longitude"):
+        if key in body:
+            try:
+                cfg.__dict__[key] = None if body[key] in (None, "") else float(body[key])
+            except (TypeError, ValueError):
+                raise web.HTTPBadRequest(text="Breedte- en lengtegraad moeten getallen zijn") from None
+    if isinstance(body.get("mqtt"), dict):
+        new = dict(body["mqtt"])
+        if not new.get("password"):
+            new["password"] = (cfg.mqtt or {}).get("password", "")
+        new["port"] = int(new.get("port") or 1883)
+        new["inputs"] = {k: {kk: str(vv).strip() for kk, vv in (v or {}).items() if str(vv).strip()}
+                         for k, v in (new.get("inputs") or {}).items()}
+        cfg.mqtt = new
     cfg.scan_interval = max(5, cfg.scan_interval)
     config_mod.save(cfg, state["data_dir"])
     await restart_engine(request.app)
@@ -299,6 +360,7 @@ async def restart_engine(app: web.Application) -> None:
     if not cfg.configured:
         return
     engine = Engine(cfg, state["data_dir"])
+    engine.version = VERSION
     await engine.async_setup()
 
     def _fanout() -> None:
@@ -345,6 +407,10 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app.router.add_post("/api/test", api_test)
     app.router.add_post("/api/pump", api_pump)
     app.router.add_post("/api/settings", api_settings)
+    app.router.add_get("/api/history", api_history)
+    app.router.add_get("/api/daily", api_daily)
+    app.router.add_get("/api/report", api_report_get)
+    app.router.add_post("/api/report", api_report_make)
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(_on_startup)
     app.on_shutdown.append(_on_shutdown)

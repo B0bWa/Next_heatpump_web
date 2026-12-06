@@ -1,3 +1,4 @@
 aiohttp>=3.9
 pymodbus>=3.10,<4
 tinytuya>=1.13
+aiomqtt>=2.3

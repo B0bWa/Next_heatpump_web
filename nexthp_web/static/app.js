@@ -175,6 +175,8 @@ function render() {
   if (!$("#tab-overzicht").classList.contains("hidden")) renderOverview();
   if (!$("#tab-waarden").classList.contains("hidden")) renderAll();
   if (!$("#tab-bediening").classList.contains("hidden")) renderControls();
+  if (!$("#tab-diagnose").classList.contains("hidden")) renderHealth();
+  if (!$("#tab-instellingen").classList.contains("hidden")) renderInputState();
 }
 
 // ── websocket ────────────────────────────────────────────────────────────
@@ -321,6 +323,7 @@ function renderControls() {
   $("#night-hint").textContent = c.night_limits === false
     ? "'s Nachts in Eco-stand: stiller en zuiniger. Via Tuya kan de webapp geen compressor- of ventilatorgrens zetten; overdag zet hij de oude werkstand terug."
     : "'s Nachts in Eco-stand met een lagere compressor- en ventilatorgrens: stiller en zuiniger. Overdag zet hij alles terug.";
+  buildSettingRows();
   for (const inp of document.querySelectorAll("[data-setting]")) {
     if (document.activeElement === inp) continue;
     let v = st[inp.dataset.setting];
@@ -329,6 +332,9 @@ function renderControls() {
     if (!S.drag) inp.value = v;
     inp.disabled = c.write_allowed === false;
   }
+  for (const b of document.querySelectorAll("[data-setting-bool]"))
+    setToggle(b, !!st[b.dataset.settingBool], c.write_allowed === false);
+  renderSmart();
   drawCurve();
 }
 
@@ -462,15 +468,326 @@ for (const st_ of document.querySelectorAll(".stepper")) {
 }
 $("#ctl-curve-on").addEventListener("click", () => saveSettings({ curve_enabled: !(S.ctl.settings || {}).curve_enabled }, "#curve-msg"));
 $("#ctl-night-on").addEventListener("click", () => saveSettings({ night_enabled: !(S.ctl.settings || {}).night_enabled }, "#night-msg"));
-for (const inp of document.querySelectorAll("[data-setting]")) {
-  inp.addEventListener("change", () => {
-    const key = inp.dataset.setting;
-    const msgSel = key.startsWith("night") ? "#night-msg" : "#curve-msg";
-    const v = inp.type === "time" ? inp.value : Number(inp.value);
-    if (inp.value === "") return;
-    saveSettings({ [key]: v }, msgSel);
+function msgFor(elm) {
+  const card = elm.closest(".card");
+  const m = card && card.querySelector(".msg");
+  return m ? "#" + m.id : "#ctl-msg";
+}
+document.addEventListener("change", (e) => {
+  const inp = e.target.closest && e.target.closest("[data-setting]");
+  if (!inp || inp.value === "") return;
+  const key = inp.dataset.setting;
+  const v = inp.tagName === "SELECT" || inp.type === "time" ? inp.value : Number(inp.value);
+  saveSettings({ [key]: v }, msgFor(inp));
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-setting-bool]");
+  if (!b || b.disabled) return;
+  const key = b.dataset.settingBool;
+  saveSettings({ [key]: !(S.ctl.settings || {})[key] }, b.dataset.msg || msgFor(b));
+});
+
+
+// ── regelinstellingen als rijen (slimme regeling, fasebewaking) ─────────
+const ROWS = {
+  "#adaptive-rows": ["adaptive_mode", "follow_thermostat", "room_target", "setback_temp", "comfort_start", "comfort_end"],
+  "#adaptive-adv": ["pi_kp", "pi_ti", "coast_threshold", "price_enabled", "price_boost", "price_reduce", "price_fraction"],
+  "#guard-rows": ["pg_enabled", "pg_manual", "pg_allow_off", "pg_limit", "pg_release", "pg_freq"],
+};
+function buildSettingRows() {
+  const spec = (S.ctl && S.ctl.settings_spec) || {};
+  for (const [sel, keys] of Object.entries(ROWS)) {
+    const box = $(sel);
+    if (box.dataset.built || !spec[keys[0]]) continue;
+    box.dataset.built = "1";
+    for (const key of keys) {
+      const sp = spec[key];
+      if (!sp) continue;
+      const row = el("div", "ctl-row");
+      const k = el("span", "k", sp.label);
+      if (sp.unit) k.append(el("small", null, sp.unit));
+      const v = el("span", "v");
+      let ctrl;
+      if (sp.kind === "bool") {
+        ctrl = el("button", "toggle"); ctrl.type = "button"; ctrl.setAttribute("role", "switch");
+        ctrl.setAttribute("aria-label", sp.label); ctrl.dataset.settingBool = key; ctrl.append(el("span"));
+      } else if (sp.kind === "select") {
+        ctrl = el("select"); ctrl.dataset.setting = key;
+        for (const o of sp.options) { const op = el("option", null, o); op.value = o; ctrl.append(op); }
+      } else {
+        ctrl = el("input"); ctrl.dataset.setting = key;
+        ctrl.type = sp.kind === "time" ? "time" : "number";
+        if (sp.kind === "number") { ctrl.min = sp.min; ctrl.max = sp.max; ctrl.step = sp.step; ctrl.className = "num"; }
+      }
+      v.append(ctrl);
+      row.append(k, v);
+      box.append(row);
+    }
+  }
+}
+
+function kv(box, pairs) {
+  box.replaceChildren();
+  pairs.filter(Boolean).forEach(([k, v, cls], i) => {
+    if (i) box.append(" · ");
+    box.append(k ? k + " " : "");
+    box.append(el("b", cls || null, v));
   });
 }
+function renderSmart() {
+  const c = S.ctl || {};
+  const inp = c.inputs || {};
+  const a = c.adaptive || {};
+  const m = c.model || {};
+  const g = c.guard || {};
+  const st = c.settings || {};
+  const ab = $("#adaptive-status");
+  if (inp.room === undefined) {
+    ab.replaceChildren(el("span", "warn", "Geen kamertemperatuur. Stel die in bij Instellingen → MQTT; zonder kamertemperatuur kan de slimme regeling niets."));
+  } else {
+    kv(ab, [
+      ["Binnen", inp.room != null ? `${inp.room} °C` : "–"],
+      ["doel", a.target_indoor != null ? `${a.target_indoor} °C` : "–"],
+      a.recommendation != null && ["advies aanvoer", `${a.recommendation} °C`],
+      ["", a.status || (st.adaptive_mode === "Uit" ? "uit" : "–")],
+      ["gebouwmodel", m.ready ? `τ ${m.time_constant_h} h, ${m.heat_loss_w_per_k} W/K` : `leert (${m.samples || 0}/${m.samples_needed || 48} uur)`],
+    ]);
+  }
+  const gb = $("#guard-status");
+  const level = { 0: "vrij", 1: "zuinig", 2: "uit" }[g.level || 0];
+  const parts = [["Nu", level, g.level ? "warn" : null]];
+  if (inp.phase_current === undefined) parts.push(["", "geen fasestroom: alleen 'Handmatig zuinig' werkt (stel de stroom in bij Instellingen → MQTT)", "warn"]);
+  else parts.push(["fasestroom", inp.phase_current != null ? `${Number(inp.phase_current).toFixed(1)} A` : "–"]);
+  kv(gb, parts);
+  const w = inp.weather;
+  const hints = [];
+  hints.push(w ? `Wind nu ${w.wind_speed ?? "–"} km/h.` : "Windcorrectie werkt pas als het weer aan staat (Instellingen → Weer).");
+  hints.push(inp.room !== undefined ? `Kamer nu ${inp.room ?? "–"} °C, doel ${st.room_target} °C.` : "Kamercorrectie werkt pas met een kamertemperatuur (Instellingen → MQTT).");
+  $("#corr-hint").textContent = hints.join(" ");
+}
+
+// ── grafieken ────────────────────────────────────────────────────────────
+const PAL = { light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"], dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"] };
+const dark = () => getComputedStyle(document.documentElement).colorScheme === "dark";
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+S.range = "24h"; S.charts = [];
+let chartTimer = null;
+
+async function loadCharts() {
+  clearInterval(chartTimer);
+  chartTimer = setInterval(() => { if (!$("#tab-grafieken").classList.contains("hidden")) loadCharts(); }, 120000);
+  let h, daily;
+  try { [h, daily] = await Promise.all([api("api/history?range=" + S.range), api("api/daily?days=30")]); }
+  catch (e) { $("#chart-hint").textContent = "Nog geen geschiedenis: " + errText(e); return; }
+  for (const c of S.charts) c.destroy();
+  S.charts = [];
+  const pal = PAL[dark() ? "dark" : "light"];
+  const fmt1 = (u) => (self, v) => (v == null ? "–" : `${v.toLocaleString("nl-NL", { maximumFractionDigits: 1 })} ${u}`);
+  const mk = (sel, series, unit) => {
+    const box = $(sel);
+    const width = Math.max(280, box.clientWidth || 600);
+    const used = series.filter(([key]) => (h[key] || []).some((v) => v != null));
+    if (!h.t.length || !used.length) { box.replaceChildren(el("p", "hint", "Nog geen gegevens in deze periode.")); return; }
+    const opts = {
+      width, height: 220,
+      cursor: { points: { size: 8 } },
+      scales: { x: { time: true } },
+      axes: [
+        { stroke: css("--muted"), grid: { stroke: css("--line"), width: 1 }, ticks: { stroke: css("--line") },
+          values: (u, splits) => splits.map((ts) => new Date(ts * 1000).toLocaleString("nl-NL",
+            S.range === "7d" || S.range === "30d" ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" })) },
+        { stroke: css("--muted"), grid: { stroke: css("--line"), width: 1 }, ticks: { show: false }, size: 46,
+          values: (u, vals) => vals.map((v) => v.toLocaleString("nl-NL") + (unit ? " " + unit : "")) },
+      ],
+      series: [{ label: "Tijd", value: (u, v) => v == null ? "–" : new Date(v * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" }) },
+        ...used.map(([key, label], i) => ({ label, stroke: pal[series.findIndex((s2) => s2[0] === key)], width: 2,
+          dash: key === "setpoint" ? [6, 4] : undefined, value: fmt1(unit), spanGaps: false, points: { show: false } }))],
+      legend: { live: true },
+    };
+    S.charts.push(new uPlot(opts, [h.t, ...used.map(([key]) => h[key])], box.replaceChildren() || box));
+  };
+  mk("#ch-temp", [["ret", "Retour"], ["supply", "Aanvoer"], ["room", "Kamer"], ["outdoor", "Buiten"], ["setpoint", "Setpoint"]], "°C");
+  mk("#ch-power", [["power_kw", "Elektrisch"], ["heat_kw", "Warmte"]], "kW");
+  mk("#ch-cop", [["cop", "COP"]], "");
+  drawDaily(daily, pal);
+  $("#chart-hint").textContent = "Gegevens per minuut worden 35 dagen bewaard; het dagoverzicht blijft altijd.";
+}
+document.querySelector("#range").addEventListener("click", (e) => {
+  const r = e.target.dataset && e.target.dataset.r;
+  if (!r) return;
+  S.range = r;
+  for (const b of document.querySelectorAll("#range button")) b.setAttribute("aria-pressed", b.dataset.r === r);
+  loadCharts();
+});
+window.addEventListener("resize", () => { clearTimeout(S._rs); S._rs = setTimeout(() => { if (!$("#tab-grafieken").classList.contains("hidden")) loadCharts(); }, 300); });
+
+function drawDaily(rows, pal) {
+  const box = $("#ch-daily");
+  const table = $("#daily-table");
+  rows = (rows || []).filter((r) => r.heat_kwh || r.elec_kwh);
+  if (!rows.length) { box.replaceChildren(el("p", "hint", "Nog geen volledige dagen.")); table.replaceChildren(); return; }
+  const NS = "http://www.w3.org/2000/svg";
+  const W = Math.max(280, box.clientWidth || 600), H = 200, L = 40, B = 22, T = 8;
+  const max = Math.max(...rows.map((r) => Math.max(r.heat_kwh || 0, r.elec_kwh || 0)), 1);
+  const nice = Math.ceil(max / 5) * 5;
+  const y = (v) => T + (H - T - B) * (1 - v / nice);
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", "100%"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Warmte en stroom per dag");
+  const add = (tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
+  for (let v = 0; v <= nice; v += nice / 5) {
+    add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: css("--line") });
+    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 10, fill: css("--muted") }, v.toLocaleString("nl-NL"));
+  }
+  const slot = (W - L) / rows.length;
+  const bw = Math.max(2, Math.min(14, slot / 2 - 2));
+  rows.forEach((r, i) => {
+    const x = L + i * slot + slot / 2;
+    const tip = `${new Date(r.day).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" })}: warmte ${r.heat_kwh} kWh, stroom ${r.elec_kwh} kWh, COP ${r.cop ?? "–"}`;
+    for (const [val, color, dx] of [[r.heat_kwh || 0, pal[1], -bw - 1], [r.elec_kwh || 0, pal[0], 1]]) {
+      const hgt = Math.max(0, y(0) - y(val));
+      const bar = add("rect", { x: x + dx, y: y(val), width: bw, height: hgt, rx: Math.min(4, bw / 2), fill: color });
+      bar.append(Object.assign(document.createElementNS(NS, "title"), { textContent: tip }));
+    }
+    if (rows.length <= 14 || i % Math.ceil(rows.length / 10) === 0)
+      add("text", { x, y: H - 6, "text-anchor": "middle", "font-size": 10, fill: css("--muted") }, new Date(r.day).getDate());
+  });
+  const legend = el("div", "u-legend");
+  legend.innerHTML = `<span style="color:${pal[1]}">■</span> Warmte (kWh) &nbsp; <span style="color:${pal[0]}">■</span> Stroom (kWh)`;
+  box.replaceChildren(svg, legend);
+  table.replaceChildren(...rows.slice(-7).reverse().map((r) => {
+    const rw = el("div", "row");
+    rw.append(el("span", "k", new Date(r.day).toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "short" })),
+      el("span", "v", `${fmt(r.heat_kwh, "kWh")} warmte · ${fmt(r.elec_kwh, "kWh")} stroom · COP ${fmt(r.cop)} · buiten ${fmt(r.outdoor, "°C")}`));
+    return rw;
+  }));
+}
+
+// ── diagnose ─────────────────────────────────────────────────────────────
+function renderHealth() {
+  const box = $("#health");
+  const issues = S.data["Health Issues"] || [];
+  const parts = [];
+  const q = S.data["Connection Quality"];
+  const head = el("div", "row");
+  head.append(el("span", "k", "Verbindingskwaliteit"), el("span", "v", fmt(q, "%")));
+  parts.push(head);
+  if (!issues.length) parts.push(el("p", "hint", "Geen bijzonderheden."));
+  for (const i of issues) {
+    const d = el("div", "issue " + (i.level || ""));
+    d.append(el("b", null, i.level === "warning" ? "Waarschuwing: " : "Opmerking: "), i.message || String(i));
+    parts.push(d);
+  }
+  const faults = S.data["Active Faults"] || [];
+  for (const f of faults) { const d = el("div", "issue warning"); d.append(el("b", null, "Storing: "), String(f)); parts.push(d); }
+  box.replaceChildren(...parts);
+}
+function md(text) {
+  const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
+  let html = "", list = false, table = false;
+  const close = () => { if (list) html += "</ul>"; if (table) html += "</table>"; list = table = false; };
+  for (const line of String(text || "").split("\n")) {
+    if (/^\|/.test(line)) {
+      if (/^\|[-| :]+\|$/.test(line)) continue;
+      const cells = line.split("|").slice(1, -1).map((c) => c.trim());
+      if (!table) { close(); html += "<table>"; table = true; }
+      if (cells.every((c) => !c)) continue;
+      html += "<tr>" + cells.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>";
+      continue;
+    }
+    if (/^- /.test(line)) { if (!list) { close(); html += "<ul>"; list = true; } html += `<li>${inline(line.slice(2))}</li>`; continue; }
+    close();
+    if (/^### /.test(line)) html += `<h4>${inline(line.slice(4))}</h4>`;
+    else if (/^## /.test(line)) html += `<h3>${inline(line.slice(3))}</h3>`;
+    else if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  close();
+  return html;
+}
+async function loadReport() {
+  try {
+    const r = await api("api/report");
+    const rep = r.last_report || {};
+    $("#report").innerHTML = rep.markdown ? md(rep.markdown) : "<p class='hint'>Nog geen rapport. Klik op 'Rapport maken' voor een rapport over de afgelopen 7 dagen.</p>";
+  } catch (e) { $("#report").textContent = errText(e); }
+}
+$("#report-make").addEventListener("click", async () => {
+  flash("#report-msg", "Bezig…", true);
+  try { const r = await post("api/report", {}); $("#report").innerHTML = md(r.markdown); flash("#report-msg", "Rapport gemaakt.", true); }
+  catch (e) { flash("#report-msg", errText(e), false); }
+});
+
+// ── instellingen: weer en MQTT ───────────────────────────────────────────
+function renderInputState() {
+  const inp = (S.ctl && S.ctl.inputs) || {};
+  const w = inp.weather;
+  $("#weather-state").textContent = !w ? "" : w.error ? `Weer ophalen mislukt: ${w.error}` :
+    `Nu ${w.temperature ?? "–"} °C, wind ${w.wind_speed ?? "–"} km/h, bewolking ${w.cloud_coverage ?? "–"} %; komende 24 uur ${w.min_24h ?? "–"} tot ${w.max_24h ?? "–"} °C. Zon ${inp.sun_elevation ?? "–"}° boven de horizon.`;
+  const m = inp.mqtt;
+  $("#mqtt-state").textContent = !m ? "" : m.connected ? `Verbonden. De pomp staat op ${m.base_topic}/state.` : `Niet verbonden${m.error ? ": " + m.error : ""}.`;
+  for (const n of document.querySelectorAll("#mqtt-inputs .now")) {
+    const v = inp[n.dataset.k];
+    n.textContent = v === undefined ? "" : `nu: ${v ?? "–"}`;
+  }
+}
+let mqttInputsBuilt = false;
+async function loadExtraConfig(cfg) {
+  const wf = $("#weather-form");
+  wf.elements.weather_enabled.checked = !!cfg.weather_enabled;
+  wf.elements.latitude.value = cfg.latitude ?? "";
+  wf.elements.longitude.value = cfg.longitude ?? "";
+  const mf = $("#mqtt-form");
+  const m = cfg.mqtt || {};
+  for (const k of ["host", "port", "username", "base_topic"]) mf.elements[k].value = m[k] ?? (k === "port" ? 1883 : "");
+  mf.elements.discovery.checked = m.discovery !== false;
+  if (!mqttInputsBuilt) {
+    const box = $("#mqtt-inputs");
+    for (const [key, info] of Object.entries(cfg.mqtt_inputs || {})) {
+      const row = el("div", "input-row");
+      const l1 = el("label", null, `${info.label} (${info.unit})`);
+      const t = el("input"); t.name = `in_${key}_topic`; t.placeholder = "topic"; l1.append(t);
+      const l2 = el("label", null, "JSON-sleutel");
+      const k = el("input"); k.name = `in_${key}_key`; k.placeholder = "(geen)"; l2.append(k);
+      const now = el("span", "now"); now.dataset.k = key === "room_setpoint" ? "room_setpoint" : key;
+      row.append(l1, l2, now);
+      box.append(row);
+    }
+    mqttInputsBuilt = true;
+  }
+  for (const [key, conf] of Object.entries(m.inputs || {})) {
+    if (mf.elements[`in_${key}_topic`]) mf.elements[`in_${key}_topic`].value = conf.topic || "";
+    if (mf.elements[`in_${key}_key`]) mf.elements[`in_${key}_key`].value = conf.key || "";
+  }
+  renderInputState();
+}
+$("#weather-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    await post("api/config", { weather_enabled: f.weather_enabled.checked, latitude: f.latitude.value.replace(",", "."), longitude: f.longitude.value.replace(",", ".") });
+    flash("#weather-msg", "Opgeslagen. De webapp start opnieuw met het weer.", true);
+  } catch (err) { flash("#weather-msg", errText(err), false); }
+});
+$("#geo").addEventListener("click", () => {
+  if (!navigator.geolocation) { flash("#weather-msg", "Je browser geeft geen locatie.", false); return; }
+  navigator.geolocation.getCurrentPosition(
+    (p) => { const f = $("#weather-form").elements; f.latitude.value = p.coords.latitude.toFixed(3); f.longitude.value = p.coords.longitude.toFixed(3); f.weather_enabled.checked = true; },
+    () => flash("#weather-msg", "Locatie niet beschikbaar (op een http-adres staat de browser dat vaak niet toe). Vul hem zelf in.", false));
+});
+$("#mqtt-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const inputs = {};
+  for (const inp of e.target.querySelectorAll("#mqtt-inputs input")) {
+    const [, key, part] = inp.name.match(/^in_(.+)_(topic|key)$/);
+    (inputs[key] ||= {})[part] = inp.value.trim();
+  }
+  const mqtt = { host: f.host.value.trim(), port: Number(f.port.value) || 1883, username: f.username.value.trim(),
+    password: f.password.value, base_topic: f.base_topic.value.trim() || "warmtepomp", discovery: f.discovery.checked, inputs };
+  try { await post("api/config", { mqtt }); f.password.value = ""; flash("#mqtt-msg", "Opgeslagen. De webapp start opnieuw met MQTT.", true); }
+  catch (err) { flash("#mqtt-msg", errText(err), false); }
+});
 
 // ── tabbladen ────────────────────────────────────────────────────────────
 function showTab(name) {
@@ -478,6 +795,8 @@ function showTab(name) {
   for (const p of document.querySelectorAll("main > .panel")) p.classList.toggle("hidden", p.id !== "tab-" + name);
   try { localStorage.setItem("tab", name); } catch (e) { /* geen opslag */ }
   if (name === "instellingen") loadConfig();
+  if (name === "grafieken") loadCharts();
+  if (name === "diagnose") { renderControls(); loadReport(); }
   render();
 }
 
@@ -514,6 +833,7 @@ async function loadConfig() {
     if (f && k !== "password" && k !== "local_key") f.value = v;
   }
   toggleConn();
+  loadExtraConfig(cfg);
 }
 function formData() {
   const o = Object.fromEntries(new FormData(form).entries());

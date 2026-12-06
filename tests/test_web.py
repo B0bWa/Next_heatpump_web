@@ -119,3 +119,13 @@ def test_dutch_labels_cover_tuya():
 
     missing = [v[0] for v in tuya.READ_MAP.values() if v[0] not in LABELS_NL]
     assert missing == []
+
+
+def test_addon_version_matches():
+    import pathlib
+    import re
+
+    from nexthp_web.server import VERSION
+
+    text = (pathlib.Path(__file__).parent.parent / "warmtepomp" / "config.yaml").read_text()
+    assert re.search(r'^version: "([^"]+)"', text, re.M).group(1) == VERSION

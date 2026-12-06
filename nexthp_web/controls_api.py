@@ -52,6 +52,36 @@ SETTINGS_SPEC: dict[str, dict] = {
                        "label": "Compressor maximaal 's nachts"},
     "night_max_fan": {"kind": "number", "min": 0, "max": 60, "step": 1, "unit": "Hz",
                       "label": "Ventilator maximaal 's nachts (0 = niet aanpassen)"},
+    # stooklijn-correcties (met weer / kamertemperatuur)
+    "wind_factor": {"kind": "number", "min": 0, "max": 2, "step": 0.1, "unit": "°C per 10 km/h",
+                    "label": "Windcorrectie"},
+    "room_factor": {"kind": "number", "min": 0, "max": 5, "step": 0.5, "unit": "°C per °C",
+                    "label": "Kamercorrectie"},
+    # slimme regeling
+    "adaptive_mode": {"kind": "select", "options": ["Uit", "Meekijken", "Actief"], "label": "Slimme regeling"},
+    "follow_thermostat": {"kind": "bool", "label": "Setpoint van de thermostaat volgen"},
+    "room_target": {"kind": "number", "min": 15, "max": 25, "step": 0.5, "unit": "°C", "label": "Comforttemperatuur"},
+    "setback_temp": {"kind": "number", "min": 12, "max": 25, "step": 0.5, "unit": "°C", "label": "Nachttemperatuur"},
+    "comfort_start": {"kind": "time", "label": "Comfort vanaf"},
+    "comfort_end": {"kind": "time", "label": "Comfort tot"},
+    "pi_kp": {"kind": "number", "min": 0.5, "max": 10, "step": 0.5, "unit": "K/K", "label": "Versterking (Kp)"},
+    "pi_ti": {"kind": "number", "min": 0.5, "max": 24, "step": 0.5, "unit": "h", "label": "Integratietijd"},
+    "coast_threshold": {"kind": "number", "min": 0, "max": 3, "step": 0.1, "unit": "°C",
+                        "label": "Afremmen bij te warm"},
+    "price_enabled": {"kind": "bool", "label": "Prijssturing"},
+    "price_boost": {"kind": "number", "min": 0, "max": 2, "step": 0.1, "unit": "°C", "label": "Goedkope uren hoger"},
+    "price_reduce": {"kind": "number", "min": 0, "max": 2, "step": 0.1, "unit": "°C", "label": "Dure uren lager"},
+    "price_fraction": {"kind": "number", "min": 5, "max": 45, "step": 5, "unit": "%",
+                       "label": "Aandeel goedkope/dure uren"},
+    # fasebewaking
+    "pg_enabled": {"kind": "bool", "label": "Fasebewaking (automatisch)"},
+    "pg_manual": {"kind": "bool", "label": "Handmatig zuinig"},
+    "pg_allow_off": {"kind": "bool", "label": "Pomp mag helemaal uit"},
+    "pg_limit": {"kind": "number", "min": 5, "max": 63, "step": 0.5, "unit": "A", "label": "Ingrijpen boven"},
+    "pg_release": {"kind": "number", "min": 5, "max": 63, "step": 0.5, "unit": "A", "label": "Vrijgeven onder"},
+    "pg_freq": {"kind": "number", "min": 20, "max": 60, "step": 1, "unit": "Hz", "label": "Compressorgrens zuinig"},
+    # rapport
+    "report_enabled": {"kind": "bool", "label": "Weekrapport (maandag 08:05)"},
 }
 
 _TIME = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)(:([0-5]\d))?$")
@@ -96,6 +126,10 @@ def setting_value(key: str, value):
     if kind == "bool":
         if not isinstance(value, bool):
             raise ControlError("Kies aan of uit")
+        return value
+    if kind == "select":
+        if value not in spec["options"]:
+            raise ControlError("Onbekende keuze")
         return value
     if kind == "time":
         m = _TIME.match(str(value))
