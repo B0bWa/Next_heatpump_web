@@ -97,6 +97,8 @@ class StateMachine:
 class _Config:
     def __init__(self, config_dir: str) -> None:
         self.config_dir = config_dir
+        self.latitude: float | None = None     # door de webapp gezet (Instellingen → Weer)
+        self.longitude: float | None = None
 
     def path(self, *parts: str) -> str:
         return os.path.join(self.config_dir, *parts)
@@ -112,9 +114,23 @@ class HomeAssistant:
         self.notifications: dict[str, dict] = {}
         self.loop = asyncio.get_event_loop()
         self._pending_saves: set = set()
+        self._tasks: set = set()
+        self._session = None
 
     async def async_add_executor_job(self, func: Callable, *args):
         return await asyncio.get_running_loop().run_in_executor(None, func, *args)
+
+    def async_create_task(self, coro, *_a, **_kw) -> asyncio.Task:
+        task = asyncio.get_running_loop().create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
+
+    async def async_close(self) -> None:
+        for task in list(self._tasks):
+            task.cancel()
+        if self._session is not None and not self._session.closed:
+            await self._session.close()
 
     async def async_flush_saves(self) -> None:
         for store in list(self._pending_saves):
@@ -255,6 +271,15 @@ def _notify_dismiss(hass: HomeAssistant, notification_id: str) -> None:
     hass.notifications.pop(notification_id, None)
 
 
+# ── homeassistant.helpers.aiohttp_client ────────────────────────────────
+def _get_session(hass: HomeAssistant):
+    import aiohttp  # noqa: PLC0415
+
+    if hass._session is None or hass._session.closed:
+        hass._session = aiohttp.ClientSession()
+    return hass._session
+
+
 # ── installatie in sys.modules ──────────────────────────────────────────
 def install() -> None:
     """Registreer de nep-modules onder de namen 'homeassistant.*'."""
@@ -279,6 +304,7 @@ def install() -> None:
         DataUpdateCoordinator=DataUpdateCoordinator, UpdateFailed=UpdateFailed,
     )
     helpers.device_registry = mod("homeassistant.helpers.device_registry", DeviceInfo=dict)
+    helpers.aiohttp_client = mod("homeassistant.helpers.aiohttp_client", async_get_clientsession=_get_session)
     util = mod("homeassistant.util")
     root.util = util
     util.dt = dt_util

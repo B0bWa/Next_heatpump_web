@@ -30,7 +30,7 @@ COLUMNS: dict[str, object] = {
     "hz": "Compressor Running Frequency",
     "fan": "Fan Running Speed",
     "power_kw": "Electrical Power Used",
-    "heat_kw": "Heat Produced",
+    "heat_kw": lambda d: _heat_kw(d),
     "cop": "COP",
     "flow": "Water Flow",
     "season_heat": "Season Heat",
@@ -38,7 +38,17 @@ COLUMNS: dict[str, object] = {
     "running": lambda d: 1 if (d.get("Compressor Running Frequency") or 0) > 0 else 0,
     "defrost": lambda d: 1 if d.get("Running Status: System Frosting") else 0,
 }
-EXTRA = ("room", "phase")   # externe waarden (MQTT), door de motor aangeleverd
+EXTRA = ("room", "phase")
+
+
+def _heat_kw(d: dict) -> float | None:
+    """Geleverde warmte [kW] uit debiet en temperatuurverschil (0 als de compressor stilstaat)."""
+    from .core.energy import EnergyTracker  # noqa: PLC0415
+
+    if (d.get("Compressor Running Frequency") or 0) <= 0:
+        return 0.0
+    kw = EnergyTracker.thermal_kw(d)
+    return round(kw, 3) if kw is not None else None   # externe waarden (MQTT), door de motor aangeleverd
 
 RANGES = {  # bereik → (seconden terug, emmergrootte in seconden)
     "6h": (6 * 3600, 60),

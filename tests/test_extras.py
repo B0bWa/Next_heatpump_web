@@ -5,7 +5,7 @@ import asyncio
 import json
 import socket
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -154,3 +154,31 @@ async def test_build_state_without_data(tmp_path):
     bridge = MqttBridge(engine, {"host": "x"})
     assert bridge.base == "warmtepomp"
     assert build_state(engine)["connected"] == "OFF"
+
+
+async def test_learning_in_webapp(tmp_path):
+    engine = Engine(Config(host="sim", latitude=52.1, longitude=5.1), str(tmp_path))
+    await engine.async_setup()
+    lrn = engine.coordinator.controls.learning
+    lrn._forecast_next = float("inf")                       # geen netwerk in de test
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    lrn.set_forecast({"hourly": {
+        "time": [(now + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(30)],
+        "temperature_2m": [3.0] * 30, "relative_humidity_2m": [90] * 30,
+        "wind_speed_10m": [15] * 30, "cloud_cover": [80] * 30}})
+    await engine.coordinator.async_refresh()
+    st = engine.controls_state()["learning"]
+    assert st["located"] and st["forecast"]["min_24h"] == 3.0
+    assert st["delay_min"] == 30 and st["insights"][0]["category"] == "gebouwmodel"
+    await engine.async_set_settings({"forecast_lead_h": 3, "cop_optimize": True})
+    assert engine.coordinator.controls.settings.get("forecast_lead_h") == 3
+    await engine.async_stop()
+
+
+def test_heat_kw_is_power_not_counter():
+    from nexthp_web.history import _heat_kw
+
+    d = {"Compressor Running Frequency": 40, "Water Flow": 20, "Water Inlet Temp. T6": 30,
+         "Water Outlet Temp. T7": 35, "Heat Produced": 1234.5}
+    assert _heat_kw(d) == pytest.approx(20 / 60 * 4.18 * 5, rel=0.02)
+    assert _heat_kw({**d, "Compressor Running Frequency": 0}) == 0.0

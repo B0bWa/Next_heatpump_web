@@ -14,6 +14,7 @@ import time
 
 from .config import MQTT_INPUTS
 from .controls_api import ControlError
+from .history import _heat_kw
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ SENSORS = {
     "fan": ("Fan Running Speed", "Ventilator", "Hz", "frequency", "measurement"),
     "flow": ("Water Flow", "Debiet", "L/min", None, "measurement"),
     "power": ("Electrical Power Used", "Elektrisch vermogen", "kW", "power", "measurement"),
-    "heat": ("Heat Produced", "Warmte geleverd", "kW", "power", "measurement"),
+    "heat": (lambda d: _heat_kw(d), "Warmte geleverd", "kW", "power", "measurement"),
     "cop": ("COP", "COP nu", None, None, "measurement"),
     "cop_today": ("COP Today", "COP vandaag", None, None, "measurement"),
     "cop_24h": ("COP 24h", "COP 24 uur", None, None, "measurement"),
@@ -58,7 +59,7 @@ def build_state(engine) -> dict:
     c = engine.coordinator
     d = (c.data if c else None) or {}
     s = c.controls.settings if c and c.controls else None
-    out = {k: d.get(spec[0]) for k, spec in SENSORS.items()}
+    out = {k: (spec[0](d) if callable(spec[0]) else d.get(spec[0])) for k, spec in SENSORS.items()}
     out.update({
         "onoff": "ON" if d.get("ON/OFF") else "OFF",
         "mode": d.get("Mode"),

@@ -1,5 +1,5 @@
 name: Warmtepomp (Next / Aurora II)
-version: "0.3.0"
+version: "0.4.0"
 slug: warmtepomp
 description: Webapp voor de Heative Next R290 / Adlar Aurora II warmtepomp (Modbus of Tuya)
 url: https://github.com/B0bWa/Next_heatpump_web

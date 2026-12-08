@@ -80,6 +80,10 @@ SETTINGS_SPEC: dict[str, dict] = {
     "pg_limit": {"kind": "number", "min": 5, "max": 63, "step": 0.5, "unit": "A", "label": "Ingrijpen boven"},
     "pg_release": {"kind": "number", "min": 5, "max": 63, "step": 0.5, "unit": "A", "label": "Vrijgeven onder"},
     "pg_freq": {"kind": "number", "min": 20, "max": 60, "step": 1, "unit": "Hz", "label": "Compressorgrens zuinig"},
+    # fase 6: weersverwachting en lerende COP
+    "forecast_lead_h": {"kind": "number", "min": 0, "max": 12, "step": 1, "unit": "uur",
+                        "label": "Vooruitkijken met de weersverwachting (0 = uit)"},
+    "cop_optimize": {"kind": "bool", "label": "Aanvoer optimaliseren op geleerde COP"},
     # rapport
     "report_enabled": {"kind": "bool", "label": "Weekrapport (maandag 08:05)"},
 }

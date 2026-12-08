@@ -16,7 +16,7 @@ import sys
 
 MODULES = [
     "const.py", "hhi_registers.py", "coordinator.py", "energy.py",
-    "controls.py", "adaptive.py", "diagnostics_report.py", "tuya.py",
+    "controls.py", "adaptive.py", "diagnostics_report.py", "tuya.py", "learning.py",
 ]
 
 HEADER = (

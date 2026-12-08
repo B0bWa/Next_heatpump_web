@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.4.0 — 08-12-2026
+
+- Kern bijgewerkt naar next_heatpump_homey 0.8.0: weersverwachting (Open-Meteo, met de locatie uit Instellingen → Weer), vooruitkijken in de stooklijn, lerende COP met optionele optimalisatie, radiatorvertraging leren, ontdooien leren en gebouwinzichten.
+- Diagnose: nieuwe kaart Inzichten. Bediening: vooruitkijken bij de stooklijn-correcties en COP-optimalisatie bij de slimme regeling.
+- Opgelost: 'Warmte' in de grafieken en via MQTT was de teller (kWh) in plaats van het vermogen (kW).
+
 ## 0.3.0 — 06-12-2026
 
 - Grafieken: temperaturen, vermogen en COP over 6 uur tot 30 dagen; warmte, stroom en COP per dag. Geschiedenis in SQLite, weggeschreven in blokken (SD-vriendelijk).

@@ -19,6 +19,7 @@ from .core.adaptive import Adaptive  # noqa: E402
 from .core.controls import REG_SILENT_COMP_FREQ, Controls, Settings  # noqa: E402
 from .core.coordinator import NextCoordinator  # noqa: E402
 from .core.diagnostics_report import Diagnostics  # noqa: E402
+from .core.learning import Learning  # noqa: E402
 from .core.tuya import TuyaCoordinator  # noqa: E402
 
 _LOGGER = logging.getLogger(__name__)
@@ -75,6 +76,12 @@ class Engine:
         adaptive.price_entity = ext.get("price")
         adaptive.solar_entity = ext.get("solar")
         coordinator.controls.adaptive = adaptive
+        if self.cfg.latitude is not None and self.cfg.longitude is not None:
+            self.hass.config.latitude = float(self.cfg.latitude)
+            self.hass.config.longitude = float(self.cfg.longitude)
+        learning = Learning(self.hass, coordinator.controls, ENTRY_ID)
+        await learning.async_load()
+        coordinator.controls.learning = learning
         diagnostics = Diagnostics(self.hass, coordinator, ENTRY_ID)
         await diagnostics.async_load()
         coordinator.diagnostics = diagnostics
@@ -170,6 +177,8 @@ class Engine:
             await c.energy.async_save()
             if c.controls and c.controls.adaptive:
                 await c.controls.adaptive.async_save()
+            if c.controls and c.controls.learning:
+                await c.controls.learning.async_save()
             if c.diagnostics:
                 await c.diagnostics.async_save()
             client = getattr(c, "_client", None)
@@ -178,6 +187,7 @@ class Engine:
                     client.close()
                 except Exception:  # noqa: BLE001
                     pass
+        await self.hass.async_close()
 
     # ── luisteraars (websocket) ──
     def add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -261,7 +271,18 @@ class Engine:
             "adaptive": dict(getattr(c.controls.adaptive, "info", {}) or {}) if c.controls.adaptive else {},
             "model": dict(getattr(c.controls.adaptive, "model_info", {}) or {}) if c.controls.adaptive else {},
             "inputs": self.inputs_state(),
+            "learning": self.learning_state(),
         }
+
+    def learning_state(self) -> dict:
+        lrn = getattr(self.coordinator.controls, "learning", None)
+        if lrn is None:
+            return {}
+        fc = {k: v for k, v in lrn.forecast_info.items() if k != "hours"}
+        cop = {k: v for k, v in lrn.cop_info.items() if k != "buckets"}
+        return {"forecast": fc, "advice": lrn.advice, "cop": cop, "defrost": lrn.defrost_info,
+                "delay_min": lrn.delay_min, "delay": lrn.delay_fit, "insights": lrn.insights,
+                "located": lrn._location() is not None}
 
     def inputs_state(self) -> dict:
         """Welke externe waarden er zijn, met hun laatste waarde (voor de pagina)."""

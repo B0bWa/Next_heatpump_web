@@ -23,7 +23,7 @@ LABELS_NL = {
     "Unit Input Current": "Stroom",
     "Unit Input Voltage": "Spanning",
     "Electrical Power Used": "Elektrisch vermogen",
-    "Heat Produced": "Warmte geleverd",
+    "Heat Produced": "Warmte geleverd (teller)",
     "COP": "COP nu",
     "COP Today": "COP vandaag",
     "COP 24h": "COP 24 uur",
@@ -64,7 +64,7 @@ LABELS_NL = {
     "C Phase Input Voltage": "Spanning fase C",
     "Fault Code": "Storingscode",
     "Electrical Power Source": "Bron elektrisch vermogen",
-    "Defrost Heat": "Warmteverlies ontdooien",
+    "Defrost Heat": "Warmteverlies ontdooien (teller)",
     "Defrost Count": "Ontdooiingen totaal",
     "Defrost Time": "Ontdooitijd vandaag",
     "Boiler Detection": "CV-ketel herkenning",
@@ -96,7 +96,7 @@ MODE_NL = {
 }
 
 _EXTRA_UNITS = {
-    "Electrical Power Used": "kW", "Heat Produced": "kW", "Defrost Heat": "kW",
+    "Electrical Power Used": "kW", "Heat Produced": "kWh", "Defrost Heat": "kWh",
     "Electrical Energy": "kWh", "Season Heat": "kWh", "Season Electrical Energy": "kWh",
     "Unit Power Consumption": "kWh", "Compressor Run Hours": "h",
     "Connection Quality": "%", "Defrost Time": "min",

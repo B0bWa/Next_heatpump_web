@@ -99,6 +99,9 @@ Via Home Assistant ben je al ingelogd: een eigen wachtwoord is dan niet nodig.
   - Hij geeft de pomp weer vrij als de stroom 5 minuten laag blijft.
   - Heeft de fasestroom nodig (MQTT). "Handmatig zuinig" werkt altijd.
 
+- **Vooruitkijken (stooklijn-correcties):** met het weer aan rekent de stooklijn voor de helft met de verwachte buitentemperatuur van de komende uren.
+- **Aanvoer optimaliseren op geleerde COP (slimme regeling, Gevorderd):** verlaagt de aanvoer tot de laagste waarde die bij dit weer eerder comfortabel was (hooguit 2 °C), alleen als het binnen warm genoeg is.
+
 ### Grafieken
 - **Temperaturen, vermogen en COP:** over 6 uur, 24 uur, 7 dagen of 30 dagen.
 - **Per dag:** warmte, stroom en COP.
@@ -107,6 +110,8 @@ Via Home Assistant ben je al ingelogd: een eigen wachtwoord is dan niet nodig.
 ### Diagnose
 - **Gezondheidscheck:** verbindingskwaliteit, waarschuwingen en storingen.
 - **Rapport:** met de knop "Rapport maken", of elke maandag om 08:05 automatisch.
+
+Onder **Inzichten** staan het weeradvies (nu verwarmen of over een paar uur zuiniger), adviezen uit het gebouwmodel (isolatie, opwarmtijd, nachtverlaging, zon, aanvoer) en wat de webapp heeft geleerd: radiatorvertraging, zuinigste aanvoer en ontdooien.
 
 ### Alle waarden
 Alles wat de pomp doorgeeft, in groepen, met een zoekveld.

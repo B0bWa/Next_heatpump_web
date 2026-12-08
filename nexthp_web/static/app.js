@@ -491,7 +491,7 @@ document.addEventListener("click", (e) => {
 // ── regelinstellingen als rijen (slimme regeling, fasebewaking) ─────────
 const ROWS = {
   "#adaptive-rows": ["adaptive_mode", "follow_thermostat", "room_target", "setback_temp", "comfort_start", "comfort_end"],
-  "#adaptive-adv": ["pi_kp", "pi_ti", "coast_threshold", "price_enabled", "price_boost", "price_reduce", "price_fraction"],
+  "#adaptive-adv": ["cop_optimize", "pi_kp", "pi_ti", "coast_threshold", "price_enabled", "price_boost", "price_reduce", "price_fraction"],
   "#guard-rows": ["pg_enabled", "pg_manual", "pg_allow_off", "pg_limit", "pg_release", "pg_freq"],
 };
 function buildSettingRows() {
@@ -664,7 +664,39 @@ function drawDaily(rows, pal) {
 }
 
 // ── diagnose ─────────────────────────────────────────────────────────────
+function renderInsights() {
+  const L = (S.ctl && S.ctl.learning) || {};
+  const adv = L.advice || {};
+  const fc = L.forecast || {};
+  const wa = $("#weather-advice");
+  if (!L.located) wa.replaceChildren(el("span", "warn", "Geen locatie: zet bij Instellingen → Weer je locatie, dan komt er een weersverwachting."));
+  else if (fc.error && !fc.updated) wa.textContent = "Weersverwachting ophalen mislukt: " + fc.error;
+  else {
+    wa.replaceChildren();
+    wa.append(el("b", null, "Weer: "), adv.status || "–");
+    if (fc.min_24h != null) wa.append(` (komende 24 uur ${fc.min_24h} tot ${fc.max_24h} °C)`);
+  }
+  const box = $("#insights");
+  box.replaceChildren(...(L.insights || []).map((i) => {
+    const d = el("div", "issue" + (i.priority >= 2 ? " warning" : ""));
+    d.append(el("b", null, i.title + ": "), i.text);
+    if (i.advice) { d.append(el("br")); d.append("➜ " + i.advice); }
+    return d;
+  }));
+  const cop = L.cop || {}, df = L.defrost || {}, dl = L.delay || {};
+  const rows = [
+    ["Radiatorvertraging", `${L.delay_min ?? "–"} min` + (dl.status && dl.status !== "geleerd" ? ` (${dl.status})` : dl.status === "geleerd" ? " (geleerd)" : "")],
+    ["Zuinigste comfortabele aanvoer nu", cop.best_supply != null ? `${cop.best_supply} °C` : "nog niet bekend"],
+    ["Winst per graad lagere aanvoer", cop.gain_per_degree_pct != null ? `±${fmt(cop.gain_per_degree_pct)} %` : "nog niet bekend"],
+    ["Verwachte COP bij dit weer", fmt(cop.cop_expected_now)],
+    ["Ontdooiingen komende 24 uur", df.expected_24h != null ? `±${fmt(df.expected_24h)} (${df.source || "–"})` : "–"],
+    ["Warmteverlies door ontdooien nu", df.penalty_now_pct != null ? `${fmt(df.penalty_now_pct)} %` : "–"],
+  ];
+  $("#learned").replaceChildren(...rows.map(([k, v]) => { const r = el("div", "row"); r.append(el("span", "k", k), el("span", "v", v)); return r; }));
+}
+
 function renderHealth() {
+  renderInsights();
   const box = $("#health");
   const issues = S.data["Health Issues"] || [];
   const parts = [];
