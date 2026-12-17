@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 0.4.5 — 17-12-2026
+
+- Versienummer bovenaan naast "Warmtepomp" (stond alleen onderaan bij Instellingen).
+
 ## 0.4.4 — 17-12-2026
 
 - Opgelost: in de HA-add-on (via de zijbalk, zonder wachtwoord) stond op Bediening ten onrechte "Stel eerst een

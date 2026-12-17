@@ -930,6 +930,7 @@ async function start() {
   let sess;
   try { sess = await api("api/session"); } catch (e) { setTimeout(start, S.retry); return; }
   $("#version").textContent = "Versie " + sess.version;
+  $("#ver-top").textContent = "v" + sess.version;
   if (!sess.logged_in) { showLogin(); return; }
   let tab = "overzicht";
   try { tab = localStorage.getItem("tab") || tab; } catch (e) { /* geen opslag */ }
