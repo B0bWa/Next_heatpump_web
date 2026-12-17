@@ -69,7 +69,7 @@ class Engine:
             coordinator.write_register = lambda *_a, **_k: False
             coordinator.write_bit = lambda *_a, **_k: False
             coordinator.write_param = lambda *_a, **_k: None
-            _LOGGER.warning("Alleen uitlezen: de webapp schrijft niet naar de pomp en de slimme regeling stuurt niets")
+            _LOGGER.info("Alleen uitlezen: de webapp schrijft niet naar de pomp en de slimme regeling stuurt niets")
         await coordinator.energy.async_load()
         settings = Settings(self.hass, ENTRY_ID)
         await settings.async_load()

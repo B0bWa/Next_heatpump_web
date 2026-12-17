@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 0.4.6 — 17-12-2026
+
+- Melding "Alleen uitlezen" bij de start is nu info in plaats van een waarschuwing.
+
 ## 0.4.5 — 17-12-2026
 
 - Versienummer bovenaan naast "Warmtepomp" (stond alleen onderaan bij Instellingen).
