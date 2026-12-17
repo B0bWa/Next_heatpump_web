@@ -750,6 +750,38 @@ $("#report-make").addEventListener("click", async () => {
   catch (e) { flash("#report-msg", errText(e), false); }
 });
 
+// ── logboek ──────────────────────────────────────────────────────────────
+const LOG_NL = { DEBUG: "debug", INFO: "info", WARNING: "waarschuwing", ERROR: "fout", CRITICAL: "fout" };
+const tstr = (t) => new Date(t * 1000).toLocaleString("nl-NL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+async function loadLog() {
+  let level = "WARNING";
+  try { level = localStorage.getItem("logLevel") || level; } catch (e) { /* geen opslag */ }
+  $("#log-level").value = level;
+  try {
+    const r = await api("api/log?level=" + level);
+    const c = r.counts || {};
+    const cnt = $("#log-count");
+    cnt.textContent = c.ERROR ? `${c.ERROR} fout${c.ERROR === 1 ? "" : "en"}` : c.WARNING ? `${c.WARNING} waarschuwing${c.WARNING === 1 ? "" : "en"}` : "geen fouten";
+    cnt.className = "chip" + (c.ERROR ? " bad" : c.WARNING ? " warn" : "");
+    const box = $("#log");
+    const items = (r.entries || []).slice().reverse();
+    if (!items.length) { box.replaceChildren(el("p", "hint", level === "INFO" ? "Nog geen meldingen." : "Geen waarschuwingen of fouten. 👍")); return; }
+    box.replaceChildren(...items.map((i) => {
+      const lv = i.level === "CRITICAL" ? "ERROR" : i.level;
+      const d = el("div", "log-item " + lv.toLowerCase());
+      const head = el("div", "log-head");
+      head.append(el("span", "log-lv", LOG_NL[i.level] || i.level), el("span", "log-t", tstr(i.time)), el("span", "log-src", i.name));
+      if (i.count > 1) head.append(el("span", "log-rep", `${i.count}× · eerst ${tstr(i.first)}`));
+      d.append(head, el("div", "log-msg", i.msg));
+      return d;
+    }));
+  } catch (e) { $("#log").textContent = errText(e); }
+}
+$("#log-level").addEventListener("change", (e) => { try { localStorage.setItem("logLevel", e.target.value); } catch (x) { /* */ } loadLog(); });
+$("#log-refresh").addEventListener("click", loadLog);
+$("#log-clear").addEventListener("click", async () => { try { await post("api/log/clear", {}); } catch (e) { /* */ } loadLog(); });
+setInterval(() => { if (!document.hidden && !$("#tab-diagnose").classList.contains("hidden")) loadLog(); }, 15000);
+
 // ── instellingen: weer en MQTT ───────────────────────────────────────────
 function renderInputState() {
   const inp = (S.ctl && S.ctl.inputs) || {};
@@ -828,7 +860,7 @@ function showTab(name) {
   try { localStorage.setItem("tab", name); } catch (e) { /* geen opslag */ }
   if (name === "instellingen") loadConfig();
   if (name === "grafieken") loadCharts();
-  if (name === "diagnose") { renderControls(); loadReport(); }
+  if (name === "diagnose") { renderControls(); loadReport(); loadLog(); }
   render();
 }
 

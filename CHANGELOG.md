@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.4.1 — 17-12-2026
+
+- Diagnose: nieuwe kaart **Logboek** met de laatste 500 meldingen van de webapp. Filter op fouten, waarschuwingen
+  of alles; dezelfde melding achter elkaar telt als één regel met een teller. Vernieuwt elke 15 seconden, met
+  knoppen om te wissen en als tekstbestand te downloaden.
+
 ## 0.4.0 — 08-12-2026
 
 - Kern bijgewerkt naar next_heatpump_homey 0.8.0: weersverwachting (Open-Meteo, met de locatie uit Instellingen → Weer), vooruitkijken in de stooklijn, lerende COP met optionele optimalisatie, radiatorvertraging leren, ontdooien leren en gebouwinzichten.

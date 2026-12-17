@@ -209,3 +209,16 @@ code { background: var(--chip); padding: 1px 4px; border-radius: 4px; font-size:
 @media (max-width: 520px) { .input-row { grid-template-columns: 1fr 1fr; } .input-row .now { grid-column: span 2; padding: 0; } }
 .ctl-row input { width: 110px; margin: 0; }
 .ctl-row input[type=time] { width: 120px; }
+
+/* logboek */
+.log-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.log-actions select, .log-actions .btn { font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; }
+.log { max-height: 480px; overflow-y: auto; margin-top: 6px; }
+.log-item { border-left: 3px solid var(--line); padding: 6px 10px; margin: 6px 0; background: color-mix(in srgb, var(--line) 25%, var(--card)); border-radius: 0 8px 8px 0; }
+.log-item.warning { border-left-color: var(--warn); }
+.log-item.error { border-left-color: var(--bad); }
+.log-head { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.log-item.warning .log-lv { color: var(--warn); font-weight: 650; }
+.log-item.error .log-lv { color: var(--bad); font-weight: 650; }
+.log-msg { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+.log-rep { font-weight: 600; }

@@ -129,3 +129,27 @@ def test_addon_version_matches():
 
     text = (pathlib.Path(__file__).parent.parent / "warmtepomp" / "config.yaml").read_text()
     assert re.search(r'^version: "([^"]+)"', text, re.M).group(1) == VERSION
+
+
+async def test_log_page(aiohttp_client, data_dir):
+    import logging
+
+    client = await aiohttp_client(create_app(Config(host="sim", password="geheim"), data_dir, True))
+    assert (await client.get("/api/log")).status == 401            # alleen na inloggen
+    await client.post("/api/login", json={"password": "geheim"})
+    await client.post("/api/log/clear", json={})
+    log = logging.getLogger("nexthp_web.core.coordinator")
+    for _ in range(3):
+        log.warning("Gaf op na 2 pogingen voor bereik 0x0000..0x0009")
+    log.error("Warmtepomp niet bereikbaar")
+    log.info("Verbonden")
+    body = await (await client.get("/api/log?level=WARNING")).json()
+    msgs = [(e["level"], e["msg"], e["count"], e["name"]) for e in body["entries"]]
+    assert ("WARNING", "Gaf op na 2 pogingen voor bereik 0x0000..0x0009", 3, "coordinator") in msgs
+    assert ("ERROR", "Warmtepomp niet bereikbaar", 1, "coordinator") in msgs
+    assert all(m[0] != "INFO" for m in msgs)
+    assert body["counts"] == {"WARNING": 3, "ERROR": 1}
+    text = await (await client.get("/api/log.txt")).text()
+    assert "Warmtepomp niet bereikbaar" in text and "(x3" in text
+    await client.post("/api/log/clear", json={})
+    assert (await (await client.get("/api/log?level=INFO")).json())["entries"] == []

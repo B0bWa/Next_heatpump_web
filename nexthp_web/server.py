@@ -15,6 +15,7 @@ from dataclasses import asdict
 from aiohttp import WSMsgType, web
 
 from . import config as config_mod
+from . import logbuf
 from . import meta
 from .controls_api import ControlError
 from .engine import Engine
@@ -23,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -250,6 +251,22 @@ async def api_daily(request: web.Request) -> web.Response:
     return web.json_response(data)
 
 
+async def api_log(request: web.Request) -> web.Response:
+    buf = request.app[APP_KEY]["log"]
+    level = request.query.get("level", "INFO")
+    return web.json_response({"entries": buf.entries(level), "counts": buf.counts()})
+
+
+async def api_log_text(request: web.Request) -> web.Response:
+    return web.Response(text=request.app[APP_KEY]["log"].as_text(), content_type="text/plain",
+                        headers={"Content-Disposition": 'attachment; filename="warmtepomp-log.txt"'})
+
+
+async def api_log_clear(request: web.Request) -> web.Response:
+    request.app[APP_KEY]["log"].clear()
+    return web.json_response({"ok": True})
+
+
 async def api_report_get(request: web.Request) -> web.Response:
     engine = _engine_or_409(request)
     diag = engine.coordinator.diagnostics
@@ -395,6 +412,7 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app[APP_KEY] = {
         "cfg": cfg, "data_dir": data_dir, "secret": _secret(data_dir),
         "engine": None, "clients": set(), "sockets": set(), "simulate": simulate,
+        "log": logbuf.install(),
     }
     app.router.add_get("/", index)
     app.router.add_get("/api/session", session)
@@ -410,6 +428,9 @@ def create_app(cfg, data_dir: str, simulate: bool = False) -> web.Application:
     app.router.add_get("/api/history", api_history)
     app.router.add_get("/api/daily", api_daily)
     app.router.add_get("/api/report", api_report_get)
+    app.router.add_get("/api/log", api_log)
+    app.router.add_get("/api/log.txt", api_log_text)
+    app.router.add_post("/api/log/clear", api_log_clear)
     app.router.add_post("/api/report", api_report_make)
     app.router.add_static("/static/", STATIC)
     app.on_startup.append(_on_startup)

@@ -14,6 +14,9 @@ def main() -> None:
         level=os.environ.get("NEXTHP_LOG", "INFO").upper(),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    from . import logbuf
+
+    logbuf.install()          # ook de allereerste meldingen in het logboek op Diagnose
     data_dir = config_mod.DATA_DIR
     simulate = os.environ.get("NEXTHP_SIMULATE", "").lower() in ("1", "true", "ja")
     cfg = config_mod.load(data_dir)

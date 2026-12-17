@@ -208,6 +208,23 @@
       <p class="msg" id="report-msg"></p>
       <div class="report" id="report"></div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <div class="ctl-row head">
+        <h2>Logboek <span class="chip" id="log-count"></span></h2>
+        <span class="log-actions">
+          <select id="log-level" aria-label="Welke meldingen">
+            <option value="WARNING">Waarschuwingen en fouten</option>
+            <option value="ERROR">Alleen fouten</option>
+            <option value="INFO">Alles</option>
+          </select>
+          <button id="log-refresh">Vernieuwen</button>
+          <a class="btn" id="log-download" href="api/log.txt" download>Downloaden</a>
+          <button id="log-clear">Wissen</button>
+        </span>
+      </div>
+      <p class="hint">De laatste 500 meldingen sinds de start van de webapp. Dezelfde melding achter elkaar telt als één regel met een teller.</p>
+      <div class="log" id="log"></div>
+    </div>
   </section>
 
   <!-- Alle waarden -->
