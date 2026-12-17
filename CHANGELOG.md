@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 0.4.4 — 17-12-2026
+
+- Opgelost: in de HA-add-on (via de zijbalk, zonder wachtwoord) stond op Bediening ten onrechte "Stel eerst een
+  wachtwoord in" en waren de knoppen grijs, terwijl bedienen via Home Assistant wel mag.
+
 ## 0.4.3 — 17-12-2026
 
 - **Alleen uitlezen**: add-on-optie `read_only` (tabblad Configuratie van de add-on) of `NEXTHP_READ_ONLY=1` bij

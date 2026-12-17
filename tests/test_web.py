@@ -188,3 +188,16 @@ async def test_read_only(aiohttp_client, data_dir, monkeypatch):
     resp = await client.post("/api/config", json={"read_only": False})  # pagina kan het niet uitzetten
     assert load(data_dir).read_only is True
     assert writes == []
+
+
+async def test_ingress_may_control_without_password(aiohttp_client, data_dir, monkeypatch):
+    """Via HA-ingress (zonder wachtwoord) mag bedienen; de pagina moet dat ook zo tonen."""
+    from nexthp_web import server as srv
+
+    monkeypatch.setattr(srv, "_write_allowed",
+                        lambda state, request=None: bool(request is not None and request.headers.get("X-Ingress-Path")))
+    client = await aiohttp_client(create_app(Config(host="sim"), data_dir, False))
+    body = await (await client.get("/api/state", headers={"X-Ingress-Path": "/x"})).json()
+    assert body["controls"]["write_allowed"] is True
+    body = await (await client.get("/api/state")).json()
+    assert body["controls"]["write_allowed"] is False

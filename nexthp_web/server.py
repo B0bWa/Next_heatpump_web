@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.4.3"
+VERSION = "0.4.4"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -123,7 +123,7 @@ async def logout(request: web.Request) -> web.Response:
     return resp
 
 
-def _snapshot(state: dict, with_meta: bool) -> dict:
+def _snapshot(state: dict, with_meta: bool, request: web.Request | None = None) -> dict:
     engine: Engine | None = state.get("engine")
     data = (engine.coordinator.data if engine and engine.coordinator else None) or {}
     dhw = data.get("DHW Tank Temp.")
@@ -136,7 +136,7 @@ def _snapshot(state: dict, with_meta: bool) -> dict:
         "controls": _clean(engine.controls_state()) if engine else {},
     }
     if engine:
-        out["controls"]["write_allowed"] = _write_allowed(state)
+        out["controls"]["write_allowed"] = _write_allowed(state, request)
     if with_meta:
         out["meta"] = meta.build(data.keys())
         out["values_nl"] = meta.VALUES_NL
@@ -144,7 +144,7 @@ def _snapshot(state: dict, with_meta: bool) -> dict:
 
 
 async def api_state(request: web.Request) -> web.Response:
-    return web.json_response(_snapshot(request.app[APP_KEY], True), dumps=_dumps)
+    return web.json_response(_snapshot(request.app[APP_KEY], True, request), dumps=_dumps)
 
 
 def _dumps(obj) -> str:
@@ -165,7 +165,7 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
     state["clients"].add(_push)
     state["sockets"].add(ws)
     try:
-        await ws.send_str(_dumps(_snapshot(state, True)))
+        await ws.send_str(_dumps(_snapshot(state, True, request)))
         engine = state.get("engine")
         if engine and engine.coordinator and engine.coordinator.data:
             known = set(engine.coordinator.data)
@@ -186,7 +186,7 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
             keys = set(engine.coordinator.data or {}) if engine and engine.coordinator else set()
             new_keys = bool(keys - known)
             known |= keys
-            await ws.send_str(_dumps(_snapshot(state, new_keys)))
+            await ws.send_str(_dumps(_snapshot(state, new_keys, request)))
         reader.cancel()
     finally:
         state["clients"].discard(_push)
