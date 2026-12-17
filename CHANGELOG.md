@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 0.4.2 — 17-12-2026
+
+- Fasebewaking: duidelijkere logregel bij handmatig aan/uit (geen "fasestroom None A" meer).
+
 ## 0.4.1 — 17-12-2026
 
 - Diagnose: nieuwe kaart **Logboek** met de laatste 500 meldingen van de webapp. Filter op fouten, waarschuwingen
