@@ -1,0 +1,6 @@
+configuration:
+  read_only:
+    name: Alleen uitlezen
+    description: >-
+      Aan: de webapp schrijft nooit naar de warmtepomp. Alle bediening en de slimme regeling staan uit,
+      ook voor wie het wachtwoord van de pagina heeft. Handig als de Home Assistant-integratie de pomp al stuurt.

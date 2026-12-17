@@ -63,6 +63,13 @@ class Engine:
 
     async def async_setup(self) -> None:
         coordinator = self._make_coordinator()
+        if self.cfg.read_only:
+            # Alles wat schrijft loopt via can_write/write_register(/write_parameter): dichtzetten.
+            coordinator.can_write = lambda _address: False
+            coordinator.write_register = lambda *_a, **_k: False
+            coordinator.write_bit = lambda *_a, **_k: False
+            coordinator.write_param = lambda *_a, **_k: None
+            _LOGGER.warning("Alleen uitlezen: de webapp schrijft niet naar de pomp en de slimme regeling stuurt niets")
         await coordinator.energy.async_load()
         settings = Settings(self.hass, ENTRY_ID)
         await settings.async_load()
@@ -203,6 +210,8 @@ class Engine:
 
     # ── bediening ──
     async def async_write_pump(self, key: str, value) -> None:
+        if self.cfg.read_only:
+            raise ControlError("Alleen uitlezen: bedienen staat uit")
         c = self.coordinator
         if c is None or not c.last_update_success:
             raise ControlError("Geen verbinding met de pomp")
@@ -223,6 +232,8 @@ class Engine:
         await c.async_request_refresh()
 
     async def async_set_settings(self, changes: dict) -> None:
+        if self.cfg.read_only:
+            raise ControlError("Alleen uitlezen: bedienen staat uit")
         c = self.coordinator
         settings = c.controls.settings
         clean = {k: controls_api.setting_value(k, v) for k, v in changes.items()}
@@ -267,6 +278,7 @@ class Engine:
             "night_active": bool(s.get("night_active")),
             "night_limits": c.can_write(REG_SILENT_COMP_FREQ),
             "write_allowed": self.write_allowed,
+            "read_only": bool(self.cfg.read_only),
             "guard": dict(getattr(c.controls, "guard_info", {}) or {}),
             "adaptive": dict(getattr(c.controls.adaptive, "info", {}) or {}) if c.controls.adaptive else {},
             "model": dict(getattr(c.controls.adaptive, "model_info", {}) or {}) if c.controls.adaptive else {},

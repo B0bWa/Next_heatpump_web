@@ -26,6 +26,9 @@ class Config:
     # Webserver
     web_port: int = 8099
     password: str = ""                  # leeg = geen login (alleen in een vertrouwd netwerk)
+    # Alleen uitlezen: nooit naar de pomp schrijven. Alleen via de add-on-optie of NEXTHP_READ_ONLY,
+    # bewust niet via de webpagina (dan kan iemand met het wachtwoord het niet terugzetten).
+    read_only: bool = False
     # Weer van Open-Meteo (gratis, zonder sleutel) voor windcorrectie en zonnestand
     weather_enabled: bool = False
     latitude: float | None = None
@@ -96,10 +99,13 @@ def load(data_dir: str = DATA_DIR) -> Config:
         with open(path, encoding="utf-8") as fh:
             raw = json.load(fh)
     # Home Assistant-add-on: opties staan in /data/options.json
+    raw.pop("read_only", None)          # niet uit config.json: alleen add-on-optie of omgeving
+    addon: dict = {}
     options = os.path.join(data_dir, "options.json")
     if os.path.exists(options):
         with open(options, encoding="utf-8") as fh:
-            raw = {**json.load(fh), **raw}
+            addon = json.load(fh)
+            raw = {**addon, **raw}
     known = {f.name for f in fields(Config)}
     dicts = ("external", "mqtt")
     cfg = Config(**{k: _coerce(k, v) for k, v in raw.items() if k in known and k not in dicts},
@@ -107,6 +113,8 @@ def load(data_dir: str = DATA_DIR) -> Config:
     for name, env in _ENV.items():
         if os.environ.get(env):
             setattr(cfg, name, _coerce(name, os.environ[env]))
+    cfg.read_only = (_coerce("read_only", addon.get("read_only", False))
+                     or _coerce("read_only", os.environ.get("NEXTHP_READ_ONLY", "")))
     return cfg
 
 
@@ -115,5 +123,7 @@ def save(cfg: Config, data_dir: str = DATA_DIR) -> None:
     path = os.path.join(data_dir, CONFIG_FILE)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(asdict(cfg), fh, indent=2)
+        data = asdict(cfg)
+        data.pop("read_only", None)
+        json.dump(data, fh, indent=2)
     os.replace(tmp, path)

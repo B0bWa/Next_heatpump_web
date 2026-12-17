@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.4.3 — 17-12-2026
+
+- **Alleen uitlezen**: add-on-optie `read_only` (tabblad Configuratie van de add-on) of `NEXTHP_READ_ONLY=1` bij
+  Docker. De webapp schrijft dan nooit naar de pomp: bediening, slimme regeling, fasebewaking en MQTT-bediening
+  staan uit. Bewust niet op de webpagina zelf te wijzigen, ook niet met het wachtwoord.
+
 ## 0.4.2 — 17-12-2026
 
 - Fasebewaking: duidelijkere logregel bij handmatig aan/uit (geen "fasestroom None A" meer).

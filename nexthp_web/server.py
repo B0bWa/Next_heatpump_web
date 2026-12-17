@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 
 APP_KEY = web.AppKey("nexthp", dict)
 
@@ -195,7 +195,9 @@ async def api_ws(request: web.Request) -> web.WebSocketResponse:
 
 
 def _write_allowed(state: dict, request: web.Request | None = None) -> bool:
-    """Bedienen kan pas als er een wachtwoord is (of via HA-ingress / simulator)."""
+    """Bedienen kan pas als er een wachtwoord is (of via HA-ingress / simulator), en nooit bij alleen uitlezen."""
+    if state["cfg"].read_only:
+        return False
     if state["cfg"].password or state.get("simulate"):
         return True
     return bool(request is not None and request.headers.get("X-Ingress-Path")
@@ -204,6 +206,8 @@ def _write_allowed(state: dict, request: web.Request | None = None) -> bool:
 
 async def _control(request: web.Request, action) -> web.Response:
     state = request.app[APP_KEY]
+    if state["cfg"].read_only:
+        raise web.HTTPForbidden(text="Alleen uitlezen: bedienen staat uit (instelling van de beheerder).")
     if not _write_allowed(state, request):
         raise web.HTTPForbidden(text="Stel eerst een wachtwoord in (Instellingen) voordat je de pomp bedient.")
     engine: Engine | None = state.get("engine")

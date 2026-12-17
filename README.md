@@ -86,6 +86,7 @@ Zet poort 8099 **niet** open in je router, want met de pagina kun je de pomp (st
 | `NEXTHP_SLAVE` | Modbus-adres van de pomp | 1 |
 | `NEXTHP_SCAN_INTERVAL` | Seconden tussen uitlezingen | 30 |
 | `NEXTHP_PASSWORD` | Wachtwoord van de pagina | – |
+| `NEXTHP_READ_ONLY` | `1` = alleen uitlezen: nooit naar de pomp schrijven (niet via de pagina te wijzigen) | uit |
 | `NEXTHP_WEB_PORT` | Poort van de webpagina | 8099 |
 | `NEXTHP_SIMULATE` | `1` = nep-pomp | 0 |
 | `TZ` | Tijdzone | Europe/Amsterdam |

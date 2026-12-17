@@ -1,0 +1,6 @@
+configuration:
+  read_only:
+    name: Read only
+    description: >-
+      On: the web app never writes to the heat pump. All controls and smart control are off, also for anyone
+      with the page password. Useful when the Home Assistant integration already controls the pump.

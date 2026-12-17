@@ -258,7 +258,8 @@ function renderControls() {
   const canWrite = c.write_allowed !== false && S.status.connected;
 
   const banner = $("#ctl-banner");
-  if (c.write_allowed === false) { banner.textContent = "Stel eerst een wachtwoord in (tabblad Instellingen). Daarna kun je de pomp hier bedienen."; banner.classList.remove("hidden"); }
+  if (c.read_only) { banner.textContent = "Alleen uitlezen: bedienen staat uit. Dit is ingesteld bij de add-on-opties (read_only) of met NEXTHP_READ_ONLY, niet op deze pagina."; banner.classList.remove("hidden"); }
+  else if (c.write_allowed === false) { banner.textContent = "Stel eerst een wachtwoord in (tabblad Instellingen). Daarna kun je de pomp hier bedienen."; banner.classList.remove("hidden"); }
   else if (!S.status.connected) { banner.textContent = "Geen verbinding met de pomp: bedienen kan nu niet."; banner.classList.remove("hidden"); }
   else banner.classList.add("hidden");
 
