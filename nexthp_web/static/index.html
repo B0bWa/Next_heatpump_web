@@ -119,7 +119,7 @@
         <h2>Stooklijn</h2>
         <button id="ctl-curve-on" class="toggle" role="switch" aria-checked="false" aria-label="Stooklijn aan"><span></span></button>
       </div>
-      <p class="hint">Sleep de twee punten om de lijn te verzetten. De webapp zet dan elke paar minuten het aanvoersetpoint op de waarde die bij de buitentemperatuur hoort; de stooklijn van de pomp zelf gaat zolang uit.</p>
+      <p class="hint">Sleep de punten om de lijn te verzetten. De open rondjes bij −5, 0, 5 en 10 °C zijn tussenpunten: sleep er een om de lijn daar te laten knikken, dubbelklik om hem weer weg te halen. De webapp zet dan elke paar minuten het aanvoersetpoint op de waarde die bij de buitentemperatuur hoort; de stooklijn van de pomp zelf gaat zolang uit.</p>
       <svg id="curve" viewBox="0 0 340 220" role="img" aria-label="Stooklijn: aanvoertemperatuur tegen buitentemperatuur"></svg>
       <div class="curve-status" id="curve-status"></div>
       <div class="grid2">
@@ -128,6 +128,15 @@
         <label>Minimaal <input type="number" data-setting="curve_min" min="20" max="50" step="1"></label>
         <label>Maximaal <input type="number" data-setting="curve_max" min="25" max="60" step="1"></label>
       </div>
+      <details class="more">
+        <summary>Tussenpunten (0 = rechte lijn)</summary>
+        <div class="grid2">
+          <label>Aanvoer bij −5 °C <input type="number" data-setting="curve_supply_at_minus5" min="0" max="60" step="1"></label>
+          <label>Aanvoer bij 0 °C <input type="number" data-setting="curve_supply_at_0" min="0" max="60" step="1"></label>
+          <label>Aanvoer bij 5 °C <input type="number" data-setting="curve_supply_at_5" min="0" max="60" step="1"></label>
+          <label>Aanvoer bij 10 °C <input type="number" data-setting="curve_supply_at_10" min="0" max="60" step="1"></label>
+        </div>
+      </details>
       <details class="more">
         <summary>Correcties voor wind en kamertemperatuur</summary>
         <div class="grid2">

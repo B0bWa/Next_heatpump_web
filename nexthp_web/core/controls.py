@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (645c79c). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (634cc3b). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Homey-port fase 3: stooklijn, nachtstand en registerscan.
 
@@ -15,6 +15,7 @@ Bij uitzetten wordt teruggezet wat er stond.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -44,11 +45,55 @@ ROOM_CORRECTION_LIMIT = 5.0        # max ± °C door binnencorrectie
 WIND_CORRECTION_LIMIT = 5.0        # max °C door windcorrectie
 HEATING_MODES = {"Heating", "Hot Water + Heating"}
 
+# Steunpunten van de stooklijn: (buitentemperatuur, instelling). −10 en 15 °C zijn
+# altijd in gebruik; de punten daartussen alleen als ze op een waarde > 0 staan.
+CURVE_POINTS = (
+    (-10.0, "curve_supply_at_minus10"),
+    (-5.0, "curve_supply_at_minus5"),
+    (0.0, "curve_supply_at_0"),
+    (5.0, "curve_supply_at_5"),
+    (10.0, "curve_supply_at_10"),
+    (15.0, "curve_supply_at_15"),
+)
+CURVE_FIXED_KEYS = {"curve_supply_at_minus10", "curve_supply_at_15"}
+
+
+def curve_points(settings) -> list[tuple[float, float]]:
+    """De steunpunten die in gebruik zijn, van koud naar warm."""
+    points = []
+    for temp, key in CURVE_POINTS:
+        value = float(settings.get(key) or 0)
+        if key in CURVE_FIXED_KEYS or value > 0:
+            points.append((temp, value))
+    return points
+
+
+def curve_value(points: list[tuple[float, float]], outdoor: float) -> tuple[float, float]:
+    """Aanvoer op de stooklijn bij deze buitentemperatuur, plus de helling ter plekke.
+
+    Tussen twee steunpunten een rechte lijn; buiten het eerste of laatste punt
+    wordt het buitenste stuk doorgetrokken (zoals de oude rechte lijn deed).
+    """
+    if outdoor <= points[1][0]:
+        (t0, s0), (t1, s1) = points[0], points[1]
+    elif outdoor >= points[-2][0]:
+        (t0, s0), (t1, s1) = points[-2], points[-1]
+    else:
+        i = next(k for k in range(1, len(points)) if outdoor <= points[k][0])
+        (t0, s0), (t1, s1) = points[i - 1], points[i]
+    slope = (s1 - s0) / (t1 - t0)
+    return s0 + slope * (outdoor - t0), slope
+
 DEFAULTS = {
     # stooklijn
     "curve_enabled": False,
     "curve_supply_at_minus10": 45,
     "curve_supply_at_15": 30,
+    # Extra steunpunten tussen −10 en 15 °C; 0 = niet gebruikt (rechte lijn tussen de buren)
+    "curve_supply_at_minus5": 0,
+    "curve_supply_at_0": 0,
+    "curve_supply_at_5": 0,
+    "curve_supply_at_10": 0,
     "curve_min": 25,
     "curve_max": 55,
     "wind_factor": 0.0,      # °C lagere 'gevoelde' buitentemp per 10 km/h wind
@@ -86,6 +131,16 @@ DEFAULTS = {
     "pg_freq": 30,             # Hz — compressorgrens tijdens zuinig draaien
     "pg_level": 0,             # 0 = vrij, 1 = zuinig, 2 = uit
     "pg_saved": None,          # {"running_mode", "p88", "onoff"}
+    # Lastafschakeling: een ander apparaat op dezelfde fase (bijv. close-in boiler)
+    # gaat eerst uit, vóór de fasebewaking van de pomp ingrijpt.
+    "ls_enabled": False,
+    "ls_limit": 20.0,          # A — uit boven
+    "ls_delay": 10,            # s — zo lang boven de grens
+    "ls_release": 11.0,        # A — weer aan onder
+    "ls_wait": 2,              # min — zo lang onder de vrijgavegrens
+    "ls_max_off": 30,          # min — daarna hoe dan ook weer aan
+    "ls_active": False,        # intern: wij hebben het apparaat uitgezet
+    "ls_off_since": None,      # intern: tijdstempel
     # interne toestand (niet als entiteit)
     "night_active": False,
     "night_saved": None,           # {"running_mode": int, "p88": int}
@@ -113,6 +168,10 @@ class Settings:
     def set(self, key, value) -> None:
         self.values[key] = value
         self._store.async_delay_save(lambda: self.values, 5)
+
+    async def async_save(self) -> None:
+        """Direct wegschrijven (bij uitladen), zodat een net gewijzigde instelling niet verloren gaat."""
+        await self._store.async_save(self.values)
 
 
 def _parse_time(value: str) -> dtime:
@@ -143,6 +202,15 @@ class Controls:
         self.curve_info: dict = {}
         self.adaptive = None  # fase 4, gezet in __init__.py
         self.learning = None  # fase 6, gezet in __init__.py
+        # lastafschakeling (alleen als er een schakelaar is gekozen)
+        self.load_entity: str | None = None
+        self.load_power_entity: str | None = None
+        self.load_info: dict = {}
+        self._ls_over_since: float | None = None
+        self._ls_under_since: float | None = None
+        self._ls_armed = True
+        self._ls_switching = False
+        self._ls_lock = asyncio.Lock()
         self.phase_entity: str | None = None
         self.guard_info: dict = {"level": 0}
         self._pg_over_since: float | None = None
@@ -203,6 +271,7 @@ class Controls:
                                       target if target is not None else float(self.settings.get("room_target")))
             except Exception:  # leren mag de regeling nooit breken
                 _LOGGER.exception("Fout in weersverwachting/leren")
+        await self.async_evaluate_load(now)
         await self._run_guard(data, now)
         if not self.settings.get("pg_level"):
             await self._run_night(data, now)
@@ -245,10 +314,8 @@ class Controls:
             forecast_corr = max(-5.0, min(5.0, (forecast - outdoor) * 0.5))
         effective = outdoor + forecast_corr - wind_corr
 
-        lo_t, hi_t = -10.0, 15.0
-        lo_s, hi_s = float(s.get("curve_supply_at_minus10")), float(s.get("curve_supply_at_15"))
-        slope = (hi_s - lo_s) / (hi_t - lo_t)
-        base = lo_s + slope * (effective - lo_t)
+        points = curve_points(s)
+        base, slope = curve_value(points, effective)
 
         room = self._room_temperature()
         room_corr = 0.0
@@ -271,6 +338,7 @@ class Controls:
             "room_temperature": room,
             "room_correction": round(room_corr, 1),
             "slope": round(slope, 2),
+            "curve_points": [[t, v] for t, v in points],
         }
 
     async def _run_curve(self, data: dict, now: datetime, info: dict) -> None:
@@ -342,6 +410,97 @@ class Controls:
             value /= 1000
         return value
 
+    # ── lastafschakeling ─────────────────────────────────────────────────
+    def _load_is_on(self) -> bool | None:
+        st = self.hass.states.get(self.load_entity) if self.load_entity else None
+        if st is None or st.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+            return None
+        return st.state == "on"
+
+    def load_switched_externally(self, new_state: str | None) -> None:
+        """Iemand zet het apparaat zelf aan terwijl wij het uit hadden: dan laten we het met rust."""
+        if new_state == "on" and self.settings.get("ls_active") and not self._ls_switching:
+            self.settings.set("ls_active", False)
+            self.settings.set("ls_off_since", None)
+            self._ls_armed = False      # niet meteen weer uit; pas na een dip onder de grens
+            _LOGGER.info("Lastafschakeling: %s met de hand aangezet, bewaking laat hem met rust", self.load_entity)
+
+    async def _switch_load(self, on: bool) -> bool:
+        self._ls_switching = True
+        try:
+            await self.hass.services.async_call(
+                "switch", "turn_on" if on else "turn_off", {"entity_id": self.load_entity}, blocking=True)
+            return True
+        except Exception as err:  # noqa: BLE001 - apparaat even onbereikbaar
+            _LOGGER.warning("Lastafschakeling: %s %s mislukt: %s", self.load_entity, "aan" if on else "uit", err)
+            return False
+        finally:
+            self._ls_switching = False
+
+    async def async_evaluate_load(self, now: datetime | None = None) -> None:
+        """Bij elke nieuwe fasestroom (en elke pollcyclus): apparaat uit of weer aan.
+
+        Uit: stroom langer dan 'vertraging' boven de grens. Aan: stroom
+        'wachttijd' lang onder de vrijgavegrens, of de maximale uit-tijd is om.
+        Na die maximale tijd pas opnieuw uit als de stroom eerst onder de grens
+        is geweest, anders gaat het apparaat steeds aan en uit.
+        """
+        if not self.load_entity:
+            return
+        async with self._ls_lock:
+            s = self.settings
+            ts = (now or dt_util.now()).timestamp()
+            current = self._phase_current()
+            active = bool(s.get("ls_active"))
+            limit, release = float(s.get("ls_limit")), float(s.get("ls_release"))
+            reason = None
+            if current is not None:
+                if current > limit:
+                    self._ls_under_since = None
+                    self._ls_over_since = self._ls_over_since or ts
+                else:
+                    self._ls_over_since = None
+                    self._ls_armed = True
+                    if current < release:
+                        self._ls_under_since = self._ls_under_since or ts
+                    else:
+                        self._ls_under_since = None
+
+            if active:
+                off_since = s.get("ls_off_since") or ts
+                if not s.get("ls_enabled"):
+                    reason = "bewaking uitgezet"
+                elif ts - off_since >= int(s.get("ls_max_off")) * 60:
+                    reason = "maximale uit-tijd bereikt"
+                    self._ls_armed = False
+                elif self._ls_under_since is not None and ts - self._ls_under_since >= int(s.get("ls_wait")) * 60:
+                    reason = "stroom laag"
+                if reason and await self._switch_load(True):
+                    s.set("ls_active", False)
+                    s.set("ls_off_since", None)
+                    _LOGGER.warning("Lastafschakeling: %s weer aan (%s, fase %s A)", self.load_entity, reason, current)
+            elif (s.get("ls_enabled") and self._ls_armed and self._ls_over_since is not None
+                    and ts - self._ls_over_since >= int(s.get("ls_delay")) and self._load_is_on()):
+                if await self._switch_load(False):
+                    s.set("ls_active", True)
+                    s.set("ls_off_since", ts)
+                    reason = "piek"
+                    _LOGGER.warning("Lastafschakeling: %s uit (fase %s A, grens %s A)", self.load_entity, current, limit)
+
+            power = None
+            pst = self.hass.states.get(self.load_power_entity) if self.load_power_entity else None
+            try:
+                power = float(pst.state) if pst else None
+            except (TypeError, ValueError):
+                power = None
+            off_since = s.get("ls_off_since")
+            self.load_info = {
+                "entity": self.load_entity, "current": current, "limit": limit, "release": release,
+                "load_on": self._load_is_on(), "load_power_w": power,
+                "off_minutes": round((ts - off_since) / 60, 1) if off_since else None,
+                "armed": self._ls_armed, "last_action": reason or self.load_info.get("last_action"),
+            }
+
     async def _run_guard(self, data: dict, now: datetime) -> None:
         """Pomp tijdelijk zuiniger (of uit) als de fasestroom te hoog wordt.
 
@@ -378,12 +537,6 @@ class Controls:
             target = 0
 
         running = data.get("Running Mode")
-        # Via Tuya zijn P88/P89 niet schrijfbaar: dan alleen de Eco-stand
-        can_write = getattr(self.coordinator, "can_write", lambda _a: True)
-        if not can_write(REG_SILENT_COMP_FREQ):
-            freq = None
-        if not can_write(REG_SILENT_FAN_FREQ):
-            fan = 0
         p88 = data.get("Silent Mode - Compressor Max Frequency")
         freq = int(s.get("pg_freq"))
         if target >= 1:

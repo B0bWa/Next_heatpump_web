@@ -172,6 +172,7 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 10px 0 4px
 #curve .line.off { stroke: var(--muted); }
 #curve .handle { fill: var(--card); stroke: var(--hot); stroke-width: 3; cursor: grab; }
 #curve .handle.drag { fill: var(--hot); cursor: grabbing; }
+#curve .handle.unused { stroke: var(--muted); stroke-width: 2; opacity: .7; }
 #curve .hit { fill: transparent; cursor: grab; }
 #curve .now { fill: var(--accent); }
 #curve .nowline { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 2 3; }

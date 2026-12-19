@@ -144,3 +144,17 @@ async def test_no_hot_water_control_without_sensor(tmp_path, fake_tuya):
     await engine.coordinator.async_refresh()
     assert "set_hot_water" in engine.controls_state()["pump"]
     await engine.async_stop()
+
+
+async def test_curve_extra_point(tmp_path):
+    engine = await _engine(tmp_path)
+    s = engine.coordinator.controls.settings
+    assert s.get("curve_supply_at_0") == 0                    # standaard rechte lijn
+    await engine.async_set_settings({"curve_supply_at_0": 41})
+    info = engine.coordinator.controls.calculate_curve({"Ambient Temp. T1": 0.0}, __import__("datetime").datetime.now())
+    assert [-10.0, 45.0] in info["curve_points"] and [0.0, 41.0] in info["curve_points"]
+    with pytest.raises(ControlError):
+        await engine.async_set_settings({"curve_supply_at_5": 61})   # buiten bereik
+    await engine.async_set_settings({"curve_supply_at_0": 0})         # weer weg
+    assert s.get("curve_supply_at_0") == 0
+    await engine.async_stop()

@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 COOKIE = "nexthp_session"
 SESSION_DAYS = 30
-VERSION = "0.4.6"
+VERSION = "0.4.7"
 
 APP_KEY = web.AppKey("nexthp", dict)
 

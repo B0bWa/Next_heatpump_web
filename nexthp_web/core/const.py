@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (645c79c). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (634cc3b). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Constants for Next Heatpump integration."""
 
@@ -585,3 +585,6 @@ def device_info(entry_id: str):
 
 # Fasebewaking: stroom per fase (bijv. P1-meter), optioneel
 CONF_PHASE_CURRENT = "phase_current_entity"
+# Lastafschakeling: ander apparaat op dezelfde fase (bijv. close-in boiler), optioneel
+CONF_LOAD_SWITCH = "load_switch_entity"
+CONF_LOAD_POWER = "load_power_entity"

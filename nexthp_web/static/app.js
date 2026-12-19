@@ -345,16 +345,31 @@ const gx = (t) => G.x0 + (t - G.tmin) / (G.tmax - G.tmin) * (G.x1 - G.x0);
 const gy = (v) => G.y0 - (v - G.smin) / (G.smax - G.smin) * (G.y0 - G.y1);
 const gv = (y) => G.smin + (G.y0 - y) / (G.y0 - G.y1) * (G.smax - G.smin);
 
+// Steunpunten: −10 en 15 °C altijd; de tussenpunten alleen als ze > 0 zijn (zelfde regel als de kern).
+const CURVE_PTS = [
+  { t: -10, key: "curve_supply_at_minus10", fixed: true, def: 45, min: 25, max: 60 },
+  { t: -5, key: "curve_supply_at_minus5", min: 20, max: 60 },
+  { t: 0, key: "curve_supply_at_0", min: 20, max: 60 },
+  { t: 5, key: "curve_supply_at_5", min: 20, max: 60 },
+  { t: 10, key: "curve_supply_at_10", min: 20, max: 60 },
+  { t: 15, key: "curve_supply_at_15", fixed: true, def: 30, min: 20, max: 50 },
+];
 function curveParams() {
   const st = (S.ctl && S.ctl.settings) || {};
-  const p = {
-    a: Number(st.curve_supply_at_minus10 ?? 45), b: Number(st.curve_supply_at_15 ?? 30),
-    lo: Number(st.curve_min ?? 25), hi: Number(st.curve_max ?? 55),
-  };
-  if (S.drag) p[S.drag.which] = S.drag.value;
-  return p;
+  const vals = {};
+  for (const q of CURVE_PTS) vals[q.key] = Number(st[q.key] ?? q.def ?? 0);
+  if (S.drag) vals[S.drag.which] = S.drag.value;
+  const used = CURVE_PTS.filter((q) => q.fixed || vals[q.key] > 0).map((q) => [q.t, vals[q.key]]);
+  return { vals, used, lo: Number(st.curve_min ?? 25), hi: Number(st.curve_max ?? 55) };
 }
-const supply = (p, t) => Math.max(p.lo, Math.min(p.hi, p.a + (p.b - p.a) / 25 * (t + 10)));
+function lineValue(used, t) {
+  let i = 1;
+  if (t > used[used.length - 2][0]) i = used.length - 1;
+  else while (i < used.length - 1 && t > used[i][0]) i++;
+  const [t0, s0] = used[i - 1], [t1, s1] = used[i];
+  return s0 + (s1 - s0) / (t1 - t0) * (t - t0);
+}
+const supply = (p, t) => Math.max(p.lo, Math.min(p.hi, lineValue(p.used, t)));
 
 function drawCurve() {
   const svg = $("#curve");
@@ -381,16 +396,18 @@ function drawCurve() {
     const sp = supply(p, out);
     nodes.push(mk("line", { x1: gx(out), x2: gx(out), y1: G.y0, y2: gy(sp), class: "nowline" }));
     nodes.push(mk("circle", { cx: gx(out), cy: gy(sp), r: 5, class: "now" }));
-    nodes.push(mk("text", { x: gx(out) - 8, y: gy(sp) - 8, "text-anchor": "end", class: "lbl" }, `nu ${Math.round(sp)}°`));
+    nodes.push(mk("text", { x: gx(out) - 8, y: gy(sp) + 22, "text-anchor": "end", class: "lbl" }, `nu ${Math.round(sp)}°`));
   }
   // versleepbare punten
-  for (const [which, t] of [["a", -10], ["b", 15]]) {
-    const v = p[which];
-    const dragging = S.drag && S.drag.which === which;
-    nodes.push(mk("circle", { cx: gx(t), cy: gy(v), r: 9, class: "handle" + (dragging ? " drag" : "") }));
-    nodes.push(mk("text", { x: gx(t), y: gy(v) - 14, "text-anchor": "middle", class: "lbl" }, `${v}°`));
-    const hit = mk("circle", { cx: gx(t), cy: gy(v), r: 22, class: "hit" });
-    hit.dataset.which = which;
+  for (const q of CURVE_PTS) {
+    const inUse = q.fixed || p.vals[q.key] > 0;
+    const v = inUse ? p.vals[q.key] : lineValue(p.used, q.t);   // ongebruikt punt ligt op de lijn
+    const dragging = S.drag && S.drag.which === q.key;
+    nodes.push(mk("circle", { cx: gx(q.t), cy: gy(v), r: inUse ? 9 : 6,
+      class: "handle" + (dragging ? " drag" : "") + (inUse ? "" : " unused") }));
+    if (inUse) nodes.push(mk("text", { x: gx(q.t), y: gy(v) - 14, "text-anchor": "middle", class: "lbl" }, `${v}°`));
+    const hit = mk("circle", { cx: gx(q.t), cy: gy(v), r: q.fixed ? 22 : 14, class: "hit" });
+    hit.dataset.which = q.key;
     nodes.push(hit);
   }
   svg.replaceChildren(...nodes);
@@ -411,30 +428,40 @@ function svgPoint(svg, evt) {
 }
 (function curveDrag() {
   const svg = $("#curve");
-  const limits = { a: [25, 60], b: [20, 50] };
+  const spec = (key) => CURVE_PTS.find((q) => q.key === key);
   svg.addEventListener("pointerdown", (e) => {
     const which = e.target.dataset && e.target.dataset.which;
     if (!which || (S.ctl && S.ctl.write_allowed === false)) return;
     e.preventDefault();
     svg.setPointerCapture(e.pointerId);
-    S.drag = { which, value: curveParams()[which] };
+    const p = curveParams(), q = spec(which);
+    const cur = q.fixed || p.vals[which] > 0 ? p.vals[which] : Math.round(lineValue(p.used, q.t));
+    S.drag = { which, value: cur, start: cur, moved: false };
     drawCurve();
   });
   svg.addEventListener("pointermove", (e) => {
     if (!S.drag) return;
-    const [mn, mx] = limits[S.drag.which];
+    const { min: mn, max: mx } = spec(S.drag.which);
     const v = Math.round(gv(svgPoint(svg, e).y));
     S.drag.value = Math.max(mn, Math.min(mx, v));
+    if (S.drag.value !== S.drag.start) S.drag.moved = true;
     drawCurve();
   });
   const end = () => {
     if (!S.drag) return;
-    const { which, value } = S.drag;
+    const { which, value, moved } = S.drag;
     S.drag = null;
-    const key = which === "a" ? "curve_supply_at_minus10" : "curve_supply_at_15";
-    if ((S.ctl.settings || {})[key] !== value) saveSettings({ [key]: value }, "#curve-msg");
+    if (!moved) { drawCurve(); return; }       // alleen klikken (of dubbelklikken) slaat niets op
+    if ((S.ctl.settings || {})[which] !== value) saveSettings({ [which]: value }, "#curve-msg");
     else drawCurve();
   };
+  // Dubbelklik op een tussenpunt: weer weg (0 = rechte lijn tussen de buren)
+  svg.addEventListener("dblclick", (e) => {
+    const which = e.target.dataset && e.target.dataset.which;
+    const q = which && spec(which);
+    if (!q || q.fixed || (S.ctl && S.ctl.write_allowed === false)) return;
+    if (Number((S.ctl.settings || {})[which] || 0) > 0) saveSettings({ [which]: 0 }, "#curve-msg");
+  });
   svg.addEventListener("pointerup", end);
   svg.addEventListener("pointercancel", end);
 })();
