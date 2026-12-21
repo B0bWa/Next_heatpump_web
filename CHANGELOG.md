@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.4.9 — 21-12-2026
+
+- **Traagheid van de stooklijn**: instelling *Traagheid buiten (uur)* bij de stooklijn, 0,5–6 uur.
+  Standaard 0,5 uur, precies zoals voorheen.
+- Rekenkern bijgewerkt naar next_heatpump_homey 0.11.0.
+
 ## 0.4.8 — 21-12-2026
 
 - Rekenkern bijgewerkt naar next_heatpump_homey 0.10.1: de waarschuwing over een vastgelopen *Vermogen (pomp zelf)*

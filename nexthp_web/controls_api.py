@@ -51,6 +51,8 @@ SETTINGS_SPEC: dict[str, dict] = {
                      "label": "Aanvoer bij 5 °C buiten (0 = rechte lijn)"},
     "curve_supply_at_10": {"kind": "number", "min": 0, "max": 60, "step": 1, "unit": "°C",
                       "label": "Aanvoer bij 10 °C buiten (0 = rechte lijn)"},
+    "curve_outdoor_avg_h": {"kind": "number", "min": 0.5, "max": 6, "step": 0.5, "unit": "uur",
+                            "label": "Traagheid buitentemperatuur"},
     "curve_min": {"kind": "number", "min": 20, "max": 50, "step": 1, "unit": "°C", "label": "Minimale aanvoer"},
     "curve_max": {"kind": "number", "min": 25, "max": 60, "step": 1, "unit": "°C", "label": "Maximale aanvoer"},
     "night_enabled": {"kind": "bool", "label": "Nachtstand"},

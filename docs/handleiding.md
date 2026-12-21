@@ -86,6 +86,7 @@ Via Home Assistant ben je al ingelogd: een eigen wachtwoord is dan niet nodig.
   - Zonder tapwatervoeler verdwijnt het tapwater-setpoint.
 - **Stooklijn:**
   - Sleep de punten bij −10 °C en 15 °C, en kies een minimale en maximale aanvoer.
+  - **Traagheid buiten:** over hoeveel uur de buitentemperatuur wordt gemiddeld (0,5–6, standaard 0,5 zoals eerst). Bij radiatoren geeft 1,5–3 uur een rustiger aanvoer.
   - **Tussenpunten** bij −5, 0, 5 en 10 °C (de open rondjes): sleep er een om de lijn daar te laten knikken, dubbelklik om hem weer weg te halen. Ook in te vullen onder *Tussenpunten*; 0 = niet gebruikt. Zonder tussenpunten is het een rechte lijn, zoals eerst.
   - Staat hij aan, dan zet de webapp het aanvoersetpoint op de waarde die bij de gemiddelde buitentemperatuur hoort. Hij past het hooguit eens per paar minuten aan.
   - De stooklijn van de pomp zelf staat dan uit en komt terug als je de stooklijn van de webapp uitzet.
