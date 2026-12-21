@@ -163,6 +163,7 @@ Zit een waarde alleen in Home Assistant, publiceer hem dan met de MQTT-integrati
 | In het log "onvolledig antwoord … verwacht, … ontvangen" | Er praat nog een tweede programma met de pomp. Zet het andere uit. |
 | Tuya: geen verbinding | Probeer protocol 3.3/3.4/3.5. Sluit andere Tuya-koppelingen. Klopt de Local key nog (die verandert na opnieuw koppelen in de app)? |
 | Stooklijn doet niets | Staat de modus op verwarmen? Kijk naar de tekst onder de grafiek. |
+| "Vermogen (pomp zelf) staat al … uur op …" | De pomp werkt zijn eigen vermogen, stroom en spanning alleen bij als het TFT-display is aangesloten. Lees via de andere RS485-poort met het display aan, of koppel een externe meter via MQTT (zie hierboven). |
 | Bijwerken lijkt te hangen | Wacht 10 seconden; daarna `docker compose ps`. |
 
 Het log zie je met `docker compose logs --tail 100`.

@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (634cc3b). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (6a85635). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Homey-port fase 5: gezondheidscheck en prestatierapport.
 
@@ -229,8 +229,13 @@ class Diagnostics:
                         self._since.pop(f"stuck:{key}", None)
                         continue
                 self._since.setdefault(f"stuck:{key}", prev[1])
-                add(f"stuck:{key}", "warning",
-                    f"{name} staat al {round((ts - prev[1]) / 3600)} uur op {value}, terwijl de compressor draaide")
+                msg = f"{name} staat al {round((ts - prev[1]) / 3600)} uur op {value}, terwijl de compressor draaide"
+                if key == "Unit Input Power":
+                    # Gezien bij firmware 4.25 en nieuwer: de pomp werkt Unit Input
+                    # power/stroom/spanning alleen bij als het TFT-display aan staat.
+                    msg += (". Staat het TFT-display uit? De pomp werkt deze waarde alleen bij als het display "
+                            "is aangesloten; anders een externe kWh-meter instellen")
+                add(f"stuck:{key}", "warning", msg)
         amb = data.get("Ambient Temp. T1")
         if amb is not None:
             prev = self._last_value.get("Ambient Temp. T1")

@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.4.8 — 21-12-2026
+
+- Rekenkern bijgewerkt naar next_heatpump_homey 0.10.1: de waarschuwing over een vastgelopen *Vermogen (pomp zelf)*
+  noemt nu de oorzaak (TFT-display niet aangesloten).
+- Handleiding: die melding bij *Problemen oplossen*.
+
 ## 0.4.7 — 19-12-2026
 
 - **Stooklijn met tussenpunten** bij −5, 0, 5 en 10 °C: in de grafiek als open rondjes (slepen = gebruiken,
