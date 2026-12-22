@@ -173,6 +173,9 @@ function renderStatus() {
 function render() {
   renderStatus();
   if (!$("#tab-overzicht").classList.contains("hidden")) renderOverview();
+  if (!$("#tab-schema").classList.contains("hidden") && window.NextHomeySchema) {
+    window.NextHomeySchema.render($("#schema-root"), S.schema);
+  }
   if (!$("#tab-waarden").classList.contains("hidden")) renderAll();
   if (!$("#tab-bediening").classList.contains("hidden")) renderControls();
   if (!$("#tab-diagnose").classList.contains("hidden")) renderHealth();
@@ -193,6 +196,7 @@ function connect() {
     if (msg.meta) S.meta = { ...S.meta, ...msg.meta };
     if (msg.values_nl) S.vnl = msg.values_nl;
     S.ctl = msg.controls || {};
+    S.schema = msg.schema || null;
     S.retry = 1000;
     render();
   };

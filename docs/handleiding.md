@@ -104,6 +104,14 @@ Via Home Assistant ben je al ingelogd: een eigen wachtwoord is dan niet nodig.
 - **Vooruitkijken (stooklijn-correcties):** met het weer aan rekent de stooklijn voor de helft met de verwachte buitentemperatuur van de komende uren.
 - **Aanvoer optimaliseren op geleerde COP (slimme regeling, Gevorderd):** verlaagt de aanvoer tot de laagste waarde die bij dit weer eerder comfortabel was (hooguit 2 °C), alleen als het binnen warm genoeg is.
 
+### Schema
+
+Het processchema van de pomp: links de koudemiddelkring (verdamper met ventilator, compressor, economizer/EVI,
+condensor en expansieventiel), rechts het verwarmingswater met pomp, bijverwarming en de woning. Bovenaan de
+kerncijfers en de energiebalans (omgevingswarmte + stroom = warmte), onderaan de stooklijn met het werkpunt en
+de bedrijfsstatus. De leidingen bewegen als de compressor of de waterpomp draait. Op een telefoon kun je het
+schema horizontaal schuiven. Hetzelfde schema bestaat als kaart in Home Assistant (integratie vanaf 0.12).
+
 ### Grafieken
 - **Temperaturen, vermogen en COP:** over 6 uur, 24 uur, 7 dagen of 30 dagen.
 - **Per dag:** warmte, stroom en COP.

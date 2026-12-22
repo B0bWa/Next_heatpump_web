@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 0.5.0 — 22-12-2026
+
+- **Tabblad Schema**: processchema met koudemiddelkring, verwarmingscircuit en woning, kerncijfers,
+  energiebalans, stooklijn met werkpunt en bedrijfsstatus. Hetzelfde schema als de HA-kaart
+  (`static/next-homey-schema.js` komt via `tools/sync_core.py` uit de integratie).
+- Rekenkern bijgewerkt naar next_heatpump_homey 0.12.0 (nieuwe module `schema.py`).
+
 ## 0.4.9 — 21-12-2026
 
 - **Traagheid van de stooklijn**: instelling *Traagheid buiten (uur)* bij de stooklijn, 0,5–6 uur.

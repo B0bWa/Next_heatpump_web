@@ -24,6 +24,7 @@
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="overzicht" aria-selected="true">Overzicht</button>
   <button role="tab" data-tab="bediening">Bediening</button>
+  <button role="tab" data-tab="schema">Schema</button>
   <button role="tab" data-tab="grafieken">Grafieken</button>
   <button role="tab" data-tab="diagnose">Diagnose</button>
   <button role="tab" data-tab="waarden">Alle waarden</button>
@@ -73,6 +74,11 @@
 
     <h3 class="section">Tellers</h3>
     <div class="list card" id="counters"></div>
+  </section>
+
+  <!-- Processchema (gedeeld met de HA-kaart) -->
+  <section id="tab-schema" class="panel hidden">
+    <div class="card" id="schema-root"></div>
   </section>
 
   <!-- Bediening -->
@@ -320,6 +326,7 @@
 </main>
 
 <script src="static/uplot.min.js"></script>
+<script src="static/next-homey-schema.js"></script>
 <script src="static/app.js"></script>
 </body>
 </html>

@@ -17,7 +17,11 @@ import sys
 MODULES = [
     "const.py", "hhi_registers.py", "coordinator.py", "energy.py",
     "controls.py", "adaptive.py", "diagnostics_report.py", "tuya.py", "learning.py",
+    "schema.py",
 ]
+
+# Gedeelde frontend: het processchema (zelfde bestand als de HA-kaart)
+FRONTEND = [("frontend/next-homey-schema.js", "static/next-homey-schema.js")]
 
 HEADER = (
     "# ─── Overgenomen uit B0bWa/next_heatpump_homey ({ref}). Niet hier wijzigen:\n"
@@ -36,6 +40,10 @@ def main(src_repo: str) -> None:
     for name in MODULES:
         text = (src / name).read_text(encoding="utf-8")
         (dst / name).write_text(HEADER.format(ref=ref) + text, encoding="utf-8")
+    for name, target in FRONTEND:
+        text = (src / name).read_text(encoding="utf-8")
+        head = HEADER.format(ref=ref).replace("# ", "// ")
+        (dst.parent / target).write_text(head + text, encoding="utf-8")
     shutil.copy(src / "manifest.json", dst / "manifest.json")
     (dst / "__init__.py").write_text('"""Rekenkern, gedeeld met de HA-integratie."""\n', encoding="utf-8")
     (dst / "SOURCE").write_text(ref + "\n", encoding="utf-8")

@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (2ae248b). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (a05a97a). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Registerkaart afgeleid van de Homey-app van HHI.
 
