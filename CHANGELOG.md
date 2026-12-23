@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 0.5.2 — 23-12-2026
+
+- Gezondheidscheck (kern naar next_heatpump_homey 0.12.2): ook vastgelopen fasestroom en AC-ingang
+  melden, met de tip over het TFT-display.
+
 ## 0.5.1 — 23-12-2026
 
 - Schema: T2 heet nu "verdamper" in plaats van "batterij" (kern naar next_heatpump_homey 0.12.1).

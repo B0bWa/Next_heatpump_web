@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (3215424). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (bfc9f22). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Homey-port fase 2: energieboekhouding, rollende COP en SCOP.
 
