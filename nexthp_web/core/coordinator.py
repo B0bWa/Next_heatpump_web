@@ -1,4 +1,4 @@
-# ─── Overgenomen uit B0bWa/next_heatpump_homey (a05a97a). Niet hier wijzigen:
+# ─── Overgenomen uit B0bWa/next_heatpump_homey (3215424). Niet hier wijzigen:
 # ─── pas het aan in de integratie en draai tools/sync_core.py.
 """Modbus TCP data coordinator for Next Heatpump."""
 from __future__ import annotations

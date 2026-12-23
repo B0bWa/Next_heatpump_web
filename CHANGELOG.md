@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 0.5.1 — 23-12-2026
+
+- Schema: T2 heet nu "verdamper" in plaats van "batterij" (kern naar next_heatpump_homey 0.12.1).
+
 ## 0.5.0 — 22-12-2026
 
 - **Tabblad Schema**: processchema met koudemiddelkring, verwarmingscircuit en woning, kerncijfers,
